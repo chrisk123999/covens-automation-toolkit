@@ -1,7 +1,48 @@
 import {regionEvents} from '../events/_module.mjs';
-import {effects, regions} from '../handlers/_module.mjs';
+import {effects, movement as movementHandler, regions} from '../handlers/_module.mjs';
 import {constants, Events} from '../lib/_module.mjs';
-import {genericUtils, regionUtils} from '../utilities/_module.mjs';
+import {actorUtils, genericUtils, queryUtils, regionUtils} from '../utilities/_module.mjs';
+function trailWaypoints(token, follower, movement) {
+    const grid = token.parent.grid.size;
+    const toCenter = (point, doc) => ({x: point.x + doc.width * grid / 2, y: point.y + doc.height * grid / 2, elevation: point.elevation});
+    const toCorner = point => ({x: point.x - follower.width * grid / 2, y: point.y - follower.height * grid / 2, elevation: point.elevation});
+    const trail = [movement.origin, ...movement.passed.waypoints].map(point => toCenter(point, token));
+    const end = trail.at(-1);
+    const spacing = (Math.max(token.width, token.height) + Math.max(follower.width, follower.height)) / 2 * grid - 1;
+    const samples = [];
+    for (let i = 1; i < trail.length; i++) {
+        const [from, to] = [trail[i - 1], trail[i]];
+        const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / (grid / 10)));
+        for (let j = 0; j < steps; j++) samples.push({x: from.x + (to.x - from.x) * j / steps, y: from.y + (to.y - from.y) * j / steps, elevation: from.elevation, vertex: j === 0});
+    }
+    let index = 0;
+    let target = follower.getSnappedPosition(toCorner(samples[0] ?? trail[0]));
+    for (let i = samples.length - 1; i >= 0; i--) {
+        const snapped = {...follower.getSnappedPosition(toCorner(samples[i])), elevation: samples[i].elevation};
+        const center = toCenter(snapped, follower);
+        if (Math.max(Math.abs(center.x - end.x), Math.abs(center.y - end.y)) < spacing) continue;
+        [index, target] = [i, snapped];
+        break;
+    }
+    const path = samples.slice(0, index).filter(sample => sample.vertex).map(sample => follower.getSnappedPosition(toCorner(sample)));
+    return [...path, target].map(point => ({x: point.x, y: point.y, elevation: point.elevation ?? target.elevation ?? follower.elevation, action: 'catForce'}));
+}
+async function moveFollowers(token, movement, action) {
+    const dx = movement.destination.x - movement.origin.x;
+    const dy = movement.destination.y - movement.origin.y;
+    const dz = movement.destination.elevation - movement.origin.elevation;
+    if (!dx && !dy && !dz) return;
+    const forced = action === 'catForce';
+    const dragged = new Set((token.actor ? actorUtils.getEffects(token.actor) : []).map(effect => movementHandler.getDragged(effect, token)).filter(Boolean));
+    const follows = (effect, other) => effect.flags.cat?.follow?.leader === token.uuid && (!effect.flags.cat.grapple || (!forced && dragged.has(other)));
+    const followers = token.parent.tokens.filter(other => other !== token && other.actor && actorUtils.getEffects(other.actor).some(effect => follows(effect, other)));
+    const options = {constrainOptions: {ignoreTokens: true}, cat: {movement: {follow: true}}};
+    await Promise.all(followers.map(follower => {
+        const waypoints = trailWaypoints(token, follower, movement);
+        if (queryUtils.hasPermission(follower, game.user.id)) return follower.move(waypoints, options);
+        return queryUtils.query('moveToken', queryUtils.gmUser(), {uuid: follower.uuid, waypoints, options});
+    }));
+}
 async function moveToken(token, movement, options, user) {
     if (user.id != game.user.id) return;
     const movementPromise = movement.animation.ended;
@@ -26,19 +67,19 @@ async function moveToken(token, movement, options, user) {
         });
     }
     if (!token.actor) return;
-    //if (token.parent.id != canvas.scene.id) return;
     const validTypes = ['npc', 'character', 'vehicle'];
     if (!validTypes.includes(token.actor.type)) return;
     const isFinalMovement = !movement.pending.waypoints.length;
     if (!movement.origin) return;
     const ignore = genericUtils.getProperty(options, 'cat.movement.ignore');
-    //let skipMove = genericUtils.getCPRSetting('movementPerformance') < 2 && !isFinalMovement;
+    const followed = genericUtils.getProperty(options, 'cat.movement.follow');
     let skipMove = false;
     let previousRegions = token.parent.regions.filter(region => token.testInsideRegion(region, movement.origin));
     await movementPromise;
     if (!ignore) {
         const action = movement.passed.waypoints.at(-1).action;
         const teleport = CONFIG.Token.movement.actions[action]?.teleport;
+        if (!teleport && !followed) await moveFollowers(token, movement, action);
         if (!skipMove) {
             await new Events.MovementEvent(token, constants.movementPasses.moved, {action, options, origin: movement.origin, teleport}).run();
         }
@@ -68,7 +109,7 @@ async function moveToken(token, movement, options, user) {
         const movedRegions = teleport ? [] : Array.from(new Set([...previousRegions, ...currentRegions, ...enteredAndLeftRegions]));
         if (movedRegions.length) await regions.processRegionActivities(token, movedRegions, constants.movementPasses.moved, {waypoints});
     }
-    if (movement.passed.waypoints.at(-1)?.action !== 'fall') await effects.specialDurationMove(token.actor);
+    if (!followed && movement.passed.waypoints.at(-1)?.action !== 'fall') await effects.specialDurationMove(token.actor);
 }
 export default {
     moveToken

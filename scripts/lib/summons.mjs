@@ -90,6 +90,7 @@ export class SummonsManager {
         updates ??= {};
         sounds ??= {};
         if (avatarImg) actorData.img = avatarImg;
+        tokenImg = animationUtils.resolveFile(tokenImg);
         if (tokenImg) genericUtils.setProperty(actorData, 'prototypeToken.texture.src', tokenImg);
         if (name) {
             actorData.name = name;
@@ -329,7 +330,7 @@ export class SummonsManager {
         token ??= summon.ownerToken;
         if (!token) return;
         if (summon.token) return;
-        const summonImg = summon.actor.prototypeToken.texture.src;
+        const summonImg = summon.actor.prototypeToken.randomImg ? (await summon.actor.getTokenImages())[0] ?? summon.actor.img : summon.actor.prototypeToken.texture.src;
         const summonWidth = summon.actor.prototypeToken.width;
         const crosshairsConfig = {
             icon: summonImg,

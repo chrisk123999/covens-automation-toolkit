@@ -1,3 +1,16 @@
+# 0.1.12 Release:
+## Update Notes:
+- New `tokenCreated` and `tokenDeleted` movement passes.
+- `tokenUtils.grapple` accepts `escapeDisadvantage`, giving the target disadvantage on checks to escape that grapple.
+- New `tokenUtils.getLinearDistanceMoved` returns how far a token moved in a straight line at the end of its movement. Its `toward` option only counts a line that points toward a given token.
+- An effect with `flags.cat.follow.leader` set to a token uuid makes its owner's token move along with that token.
+- Grappled creatures are dragged behind their grappler along its path, stopped by walls. Dragging costs 1 extra foot per foot unless the creature is two or more sizes smaller (or Tiny under the 2024 rules).
+- New Drag Grappled Creatures setting in Mechanics, and a matching toggle on each grapple's CatKit.
+- A grapple ends when the grappler or target moves out of reach.
+- Summon token images accept Sequencer database paths, comma-separated to fall back. New `animationUtils.resolveFile` resolves them.
+## Bug Fixes:
+- Summon placement works for creatures with wildcard token images.
+- Synthetic and fast activity rolls no longer force the attack roll dialog closed. The attack still rolls automatically and its dialog follows the user's fast-forward setting.
 # 0.1.11 Release:
 ## Update Notes:
 - New DDB Importer Integration setting. CAT mass applies automations to DDBI character imports and munches.

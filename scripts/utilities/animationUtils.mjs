@@ -267,6 +267,21 @@ function soundAvailable(file) {
     return file.includes('/') || Sequencer.Database.entryExists(file);
 }
 /**
+ * Resolve a file path or Sequencer database path to a file path. Comma-separated database paths use the first one
+ * that exists.
+ * @param {string} file          File path, or comma-separated Sequencer database paths.
+ * @returns {string|undefined}   The resolved file path, or undefined if none resolve.
+ * @example
+ * animationUtils.resolveFile('jb2a.arcane_hand.rock, jb2a.arcane_hand.green');
+ */
+function resolveFile(file) {
+    if (!file || file.includes('/')) return file || undefined;
+    if (!sequencerCheck()) return;
+    const path = file.split(',').map(part => part.trim()).find(part => Sequencer.Database.entryExists(part));
+    const resolved = path && Sequencer.Database.getEntry(path)?.file;
+    return Array.isArray(resolved) ? resolved[0] : resolved;
+}
+/**
  * Play an audio file or Sequencer database path for every connected client. Players with Enable Sound FX turned off
  * hear nothing.
  * @param {string} file             Audio file path or Sequencer database path.
@@ -314,6 +329,7 @@ export default {
     getModuleAnimationNotices,
     deferredToAABLFX,
     soundAvailable,
+    resolveFile,
     playSound,
     clearUnavailableSounds
 };
