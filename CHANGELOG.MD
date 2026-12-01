@@ -15,6 +15,7 @@
 - Summon placement works for creatures with wildcard token images.
 - Synthetic and fast activity rolls no longer force the attack roll dialog closed. The attack still rolls automatically and its dialog follows the user's fast-forward setting.
 - Gambit's Premades Counterspell no longer triggers on a spell's hidden follow-up activities that spend no slot.
+- Spell bonuses count Pact Magic slots and start at the lowest level with a slot left.
 # 0.1.11 Release:
 ## Update Notes:
 - New DDB Importer Integration setting. CAT mass applies automations to DDBI character imports and munches.

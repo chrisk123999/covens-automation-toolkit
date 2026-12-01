@@ -376,8 +376,8 @@ async function applyConditions(actor, conditions, {overlay = false} = {}) {
 }
 
 /**
- * Get the `system.spells` key, such as `spell2` or `pact`, for slots of exactly this level. With `canCast`, returns the
- * first key at this level or higher that still has a slot left.
+ * Get the `system.spells` key, such as `spell2` or `pact`, for slots of exactly this level, preferring a key that still
+ * has a slot left. With `canCast`, returns the first key at this level or higher that still has a slot left.
  * @param {Actor5e} actor              Actor to read from.
  * @param {number} level               Spell level.
  * @param {object} [options]           Additional options.
@@ -388,7 +388,8 @@ async function applyConditions(actor, conditions, {overlay = false} = {}) {
  */
 function getEquivalentSpellSlotName(actor, level, {canCast = false} = {}) {
     if (!canCast) {
-        return Object.entries(actor.system.spells)?.find(i => i[1].level == level)?.[0];
+        const entries = Object.entries(actor.system.spells).filter(i => i[1].level == level);
+        return (entries.find(i => i[1].value) ?? entries[0])?.[0];
     } else {
         return Object.entries(actor.system.spells)?.find(i => i[1].level >= level && i[1].value)?.[0];
     }

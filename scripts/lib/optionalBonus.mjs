@@ -451,8 +451,15 @@ class RollBonus {
      * */
     initialize(workflow) {
         this.#action ??= this.activity?.activation.type;
-        this.updateScaling(0, workflow);
+        this.updateScaling(this.#startingScaling(), workflow);
         return this;
+    }
+    #startingScaling() {
+        const activity = this.activity;
+        if (!activity?.isSpell || !activity.requiresSpellSlot || !activity.consumption.spellSlot || activity.item.system.linkedActivity) return 0;
+        const base = activity.item.system.level;
+        for (let scaling = 0; scaling < this.maxScaling; scaling++) if (RollBonus.#slotsAt(this.actor, base + scaling)) return scaling;
+        return 0;
     }
     async use(workflow, allBonuses) {
         if (!this.#use) return;
@@ -471,6 +478,11 @@ class RollBonus {
     static get rollClass() { throw new Error('A subclass of RollBonus must implement handling for a specific roll type!'); }
     static get #warningIcon() { return 'fa-solid fa-triangle-exclamation cat-warning-icon'; }
     static get #maxSpell() { return Object.keys(CONFIG.DND5E.spellLevels).length - 1; }
+    static #slotsAt(actor, level) {
+        const spells = actor?.system.spells;
+        if (!spells) return 0;
+        return (spells['spell' + level]?.value ?? 0) + (spells.pact?.level === level ? spells.pact.value ?? 0 : 0);
+    }
     static get #resourceTypes() { return ['actions', ...Object.keys(CONFIG.DND5E.activityConsumptionTypes)]; }
     static #lazySetCost(obj, key, cost, available) {
         if (!key) return;
@@ -604,8 +616,9 @@ class RollBonus {
         const linked = bonus.activity.isSpell ? bonus.activity.item.system.linkedActivity : null;
         if (!linked && consumption.spellSlot && bonus.activity.requiresSpellSlot) {
             const base = bonus.activity.item.system.level;
-            const key = `spell${Math.clamp(base + scaling, 1, RollBonus.#maxSpell)}`;
-            const available = actor.system.spells?.[key]?.value ?? 0;
+            const level = Math.clamp(base + scaling, 1, RollBonus.#maxSpell);
+            const key = `spell${level}`;
+            const available = RollBonus.#slotsAt(actor, level);
             costs.spellSlots ??= {};
             RollBonus.#lazySetCost(costs.spellSlots, key, 1, available);
         }
@@ -782,7 +795,7 @@ class RollBonus {
             case 'spellSlots': {
                 const level = Math.clamp(consumption.resolveLevel({config: {scaling}}), 1, this.#maxSpell);
                 key = `spell${level}`;
-                available = actor.system.spells?.[key]?.value ?? 0;
+                available = this.#slotsAt(actor, level);
                 break;
             }
         }
