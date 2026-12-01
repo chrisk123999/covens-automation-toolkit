@@ -830,6 +830,10 @@
                     }
                 },
                 "Animation": "Animation",
+                "GrappleDrag": {
+                    "Label": "Drag Grappled Creature",
+                    "Hint": "Moving drags the grappled creature along and costs extra movement. Off lets this creature move alone."
+                },
                 "NoAnimation": {
                     "Label": "Disable Animation",
                     "Hint": "Suppress effect apply/remove animations for this effect."
@@ -1304,6 +1308,10 @@
             "AdvancedWeaponProficiency": {
                 "Name": "Advanced Weapon Proficiency",
                 "Hint": "Characters need an Advanced Weapon Proficiency feat to use the mastery properties of Grim Hollow Advanced weapons."
+            },
+            "GrappleDrag": {
+                "Name": "Drag Grappled Creatures",
+                "Hint": "A grappler's moves drag its grappled creature along and cost 1 extra foot per foot, unless the creature is two or more sizes smaller (or Tiny under the 2024 rules). Each grapple can turn dragging off in its CatKit."
             },
             "ThirdPartyReactions": {
                 "Name": "Third-Party Reactions",

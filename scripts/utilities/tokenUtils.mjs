@@ -726,12 +726,14 @@ function canSense(sourceToken, targetToken, senseModes = ['all']) {
  *                                                       Defaults to true.
  * @param {string[]} [options.conditions]                Extra conditions applied to the target with the grapple.
  * @param {number} [options.bonus]                       Added to `sourceToken`'s Athletics total when it sets the DC.
+ * @param {boolean} [options.escapeDisadvantage]         The target's checks to escape this grapple have disadvantage.
+ *                                                       Defaults to false.
  * @returns {Promise<void>}
  * @example
  * await tokenUtils.grapple(workflow.token.document, target, {activity: workflow.activity});
  */
-async function grapple(sourceToken, targetToken, {activity, flatDC, rules, contest = true, checkSize = true, conditions = [], bonus = 0} = {}) {
-    return await grappleHandler.grapple(sourceToken, targetToken, {activity, flatDC, rules, contest, checkSize, conditions, bonus});
+async function grapple(sourceToken, targetToken, {activity, flatDC, rules, contest = true, checkSize = true, conditions = [], bonus = 0, escapeDisadvantage = false} = {}) {
+    return await grappleHandler.grapple(sourceToken, targetToken, {activity, flatDC, rules, contest, checkSize, conditions, bonus, escapeDisadvantage});
 }
 /**
  * Get the tokens on the same scene that a token is grappling, read from its `grappleSource` effects.
@@ -797,6 +799,41 @@ function movementSpent(token, getRemaining = false) {
     return getRemaining ? Math.max(max - spent, 0) : spent;
 }
 /**
+ * Get the straight-line distance at the end of a token's movement history this turn.
+ * @param {foundry.documents.TokenDocument} token             Token to check.
+ * @param {object} [options]
+ * @param {foundry.documents.TokenDocument} [options.toward]  Token the line must point toward, within 45 degrees.
+ * @returns {number}                                          Distance in feet, or `0` if the line doesn't point toward
+ *                                                            `toward`.
+ * @example
+ * if (tokenUtils.getLinearDistanceMoved(token, {toward: targetToken}) < 20) return;
+ */
+function getLinearDistanceMoved(token, {toward} = {}) {
+    const points = token.movementHistory.filter((point, index, history) => !index || point.x !== history[index - 1].x || point.y !== history[index - 1].y);
+    if (points.length < 2) return 0;
+    const end = points.at(-1);
+    const last = points.at(-2);
+    const direction = {x: end.x - last.x, y: end.y - last.y};
+    let start = points.length - 2;
+    let reach = direction.x * direction.x + direction.y * direction.y;
+    while (start > 0) {
+        const vector = {x: end.x - points[start - 1].x, y: end.y - points[start - 1].y};
+        const cross = direction.x * vector.y - direction.y * vector.x;
+        const dot = direction.x * vector.x + direction.y * vector.y;
+        if (Math.abs(cross) > 1 || dot <= reach) break;
+        reach = dot;
+        start--;
+    }
+    if (toward) {
+        const from = token.getCenterPoint(points[start]);
+        const target = toward.getCenterPoint();
+        const aim = {x: target.x - from.x, y: target.y - from.y};
+        const dot = direction.x * aim.x + direction.y * aim.y;
+        if (dot <= Math.SQRT1_2 * Math.hypot(direction.x, direction.y) * Math.hypot(aim.x, aim.y)) return 0;
+    }
+    return distanceUtils.toFeet(token.parent, token.measureMovementPath(points.slice(start))?.distance ?? 0);
+}
+/**
  * Measure the movement cost of a path for a token with core's `measureMovementPath`.
  * @param {foundry.documents.TokenDocument} token  Token that moves.
  * @param {Point[]} waypoints                      Points along the path, in canvas pixels.
@@ -833,6 +870,7 @@ export default {
     getGrappled,
     grappleShoveSizeCheck,
     movementSpent,
+    getLinearDistanceMoved,
     measureMovement,
     isOccupied
 };

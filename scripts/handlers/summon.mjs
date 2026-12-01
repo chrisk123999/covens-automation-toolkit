@@ -1,5 +1,5 @@
 import {constants, Logging} from '../lib/_module.mjs';
-import {activityUtils, actorUtils, automationUtils, compendiumUtils, dialogUtils, distanceUtils, documentUtils, effectUtils, genericUtils, itemUtils, queryUtils, rollUtils, summonUtils, tokenUtils, uiUtils, workflowUtils} from '../utilities/_module.mjs';
+import {activityUtils, actorUtils, animationUtils, automationUtils, compendiumUtils, dialogUtils, distanceUtils, documentUtils, effectUtils, genericUtils, itemUtils, queryUtils, rollUtils, summonUtils, tokenUtils, uiUtils, workflowUtils} from '../utilities/_module.mjs';
 const pendingUses = new Map();
 function getStored(document) {
     return document?.flags?.cat?.genericConfig?.cat?.summon;
@@ -187,7 +187,7 @@ async function pickBudget(item, entries, config, rollData) {
     if (!budget) return [];
     const documents = await Promise.all(entries.map(async (entry, index) => {
         const actor = entry.sourceActorUuid ? await fromUuid(entry.sourceActorUuid) : undefined;
-        return {id: 'entry' + index, name: _loc(entry.label || entry.name || '') || actor?.name || String(index + 1), img: entry.tokenImg || entry.avatarImg || actor?.img || 'icons/svg/mystery-man.svg'};
+        return {id: 'entry' + index, name: _loc(entry.label || entry.name || '') || actor?.name || String(index + 1), img: animationUtils.resolveFile(entry.tokenImg) || entry.avatarImg || actor?.img || 'icons/svg/mystery-man.svg'};
     }));
     const weights = Object.fromEntries(entries.map((entry, index) => ['entry' + index, Number(entry.weight) || 1]));
     const prompt = _loc(config.pick === 'one' ? 'CAT.Macros.Summon.PickOne' : 'CAT.Macros.Summon.Pick', {count: budget});

@@ -1,5 +1,5 @@
-import MedkitApp from './base.mjs';
 import {constants} from '../../lib/_module.mjs';
+import MedkitApp from './base.mjs';
 const {fields} = foundry.data;
 
 const SPECIAL_DURATION_GROUPS = {
@@ -40,9 +40,12 @@ export default class EffectMedkit extends MedkitApp {
         const context = await super._prepareContext(options);
         const flags = this._getFlags();
         context.fields = {
-            noAnimation: new fields.BooleanField({label: _loc('CAT.MEDKIT.Effect.NoAnimation.Label')})
+            noAnimation: new fields.BooleanField({label: _loc('CAT.MEDKIT.Effect.NoAnimation.Label')}),
+            grappleDrag: new fields.BooleanField({label: _loc('CAT.MEDKIT.Effect.GrappleDrag.Label')})
         };
         context.noAnimation = flags.noAnimation ?? false;
+        context.isGrappleSource = flags.identifier === 'grappleSource';
+        context.grappleDrag = flags.grapple?.drag ?? true;
         context.animationCreate = this._animationFlagOption({key: 'effect-animation-create', label: _loc('CAT.MEDKIT.Effect.AnimationCreate.Label'), hint: _loc('CAT.MEDKIT.Effect.AnimationCreate.Tooltip'), path: 'animation.create', macroKey: 'create'});
         context.animationDelete = this._animationFlagOption({key: 'effect-animation-delete', label: _loc('CAT.MEDKIT.Effect.AnimationDelete.Label'), hint: _loc('CAT.MEDKIT.Effect.AnimationDelete.Tooltip'), path: 'animation.delete', macroKey: 'delete'});
 

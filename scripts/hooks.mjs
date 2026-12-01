@@ -81,6 +81,8 @@ export function readyHooks() {
     // Token Events
     Hooks.on(constants.tokenHookNames.preDeleteToken, events.tokenEvents.preDeleteToken);
     Hooks.on(constants.tokenHookNames.preCreateToken, events.tokenEvents.preCreateToken);
+    Hooks.on(constants.tokenHookNames.createToken, events.tokenEvents.createToken);
+    Hooks.on(constants.tokenHookNames.deleteToken, events.tokenEvents.deleteToken);
     // Actor Events
     Hooks.on(constants.actorHookNames.preDeleteActor, events.actorEvents.preDeleteActor);
     Hooks.on(constants.actorHookNames.createActor, events.actorEvents.createActor);
