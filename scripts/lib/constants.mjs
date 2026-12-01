@@ -89,6 +89,8 @@ const workflowHookNames = {
     preambleComplete: 'midi-qol.premades.postPreambleComplete',
     preAttackRollConfig: 'midi-qol.premades.preAttackRollConfig',
     preRollAttack: 'dnd5e.preRollAttackV2',
+    postBuildAttack: 'dnd5e.postBuildAttackRollConfig',
+    postBuildDamage: 'dnd5e.postBuildDamageRollConfig',
     postAttackRoll: 'midi-qol.premades.postWaitForAttackRoll',
     checkHitTarget: 'midi-qol.premades.checkHitTarget',
     hitsChecked: 'midi-qol.hitsChecked',

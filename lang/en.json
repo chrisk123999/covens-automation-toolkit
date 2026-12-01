@@ -1431,7 +1431,8 @@
         "Teleport": {
             "Title": "Teleport",
             "WhichLevel": "Which level?",
-            "Current": "{name} (Current)"
+            "Current": "{name} (Current)",
+            "Antimagic": "{name} can't teleport into or out of an area of antimagic."
         },
         "Crosshairs": {
             "Invalid": "That space cannot be chosen.",

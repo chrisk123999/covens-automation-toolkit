@@ -1,4 +1,5 @@
 export {default as activities} from './activities.mjs';
+export {default as antimagic} from './antimagic.mjs';
 export {default as actors} from './actors.mjs';
 export {default as aura} from './aura.mjs';
 export {default as backups} from './backups.mjs';

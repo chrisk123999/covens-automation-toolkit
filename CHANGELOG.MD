@@ -8,7 +8,9 @@
 - New Drag Grappled Creatures setting in Mechanics, and a matching toggle on each grapple's CatKit.
 - A grapple ends when the grappler or target moves out of reach.
 - Summon token images accept Sequencer database paths, comma-separated to fall back. New `animationUtils.resolveFile` resolves them.
+- Antimagic Field: magical activities, bonuses and teleports skip creatures inside the field, magic weapons and ammunition lose their bonus against them, and magical walls, lights and darkness are suppressed where the field covers them.
 ## Bug Fixes:
+- Optional bonuses with no formula, such as the Arcane Jolt heal rider, no longer error when taken.
 - Summon placement works for creatures with wildcard token images.
 - Synthetic and fast activity rolls no longer force the attack roll dialog closed. The attack still rolls automatically and its dialog follows the user's fast-forward setting.
 # 0.1.11 Release:

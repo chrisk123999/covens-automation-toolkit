@@ -4,7 +4,7 @@
  */
 import {grapple as grappleHandler} from '../handlers/_module.mjs';
 import {constants, Events} from '../lib/_module.mjs';
-import {actorUtils, crosshairUtils, dialogUtils, distanceUtils, queryUtils} from './_module.mjs';
+import {actorUtils, crosshairUtils, dialogUtils, distanceUtils, genericUtils, queryUtils, regionUtils} from './_module.mjs';
 /**
  * Movement action for drag ruler. 'catForce' does not consume movement.
  * @typedef {'blink'|'burrow'|'catForce'|'climb'|'crawl'|'displace'|'fly'|'jump'|'swim'|'walk'} MovementAction
@@ -462,14 +462,24 @@ async function aimDestinationAs(userId, token, options) {
  * @param {Point[]} [options.allowedPoints]                        Only allow these token centers when aiming.
  * @param {foundry.documents.TokenDocument} [options.sightToken]   Token whose sight decides which spaces are visible.
  *                                                                 Defaults to `token`.
+ * @param {'fail'|'reaim'|false} [options.antimagic]              Blocks a token in an area of antimagic. A destination
+ *                                                                 inside one fails, or reopens the crosshair with
+ *                                                                 `reaim`. False ignores antimagic. Defaults to `fail`.
  * @returns {Promise<undefined>}
  * @example
  * await tokenUtils.teleportToken(workflow.token.document, {range: 30, requireSight: false, ignoreWalls: true});
  */
-async function teleportToken(token, {destination, centerpoint, animation, options = {}, range = 30, elevation, level, requireSight = true, followers = [], followerRange = 10, userId, ignoreWalls = false, allowedPoints, sightToken} = {}) {
-    if (!destination) {
+async function teleportToken(token, {destination, centerpoint, animation, options = {}, range = 30, elevation, level, requireSight = true, followers = [], followerRange = 10, userId, ignoreWalls = false, allowedPoints, sightToken, antimagic = 'fail'} = {}) {
+    if (antimagic && actorUtils.hasAntimagic(token.actor)) return warnAntimagic(token);
+    const aimed = !destination;
+    if (aimed) {
         const result = await new Events.MovementEvent(token, constants.movementPasses.aimTeleport, {range, animation, teleport: true}).run();
         if (result) return;
+        destination = await aimDestinationAs(userId, token, {range, centerpoint, requireSight, ignoreWalls: true, allowedPoints, sightToken});
+    }
+    while (antimagic && destination && !destination.cancelled && isAntimagicDestination(token, {...destination, elevation: elevation ?? destination.elevation, level: level ?? destination.level})) {
+        warnAntimagic(token);
+        if (antimagic !== 'reaim' || !aimed) return;
         destination = await aimDestinationAs(userId, token, {range, centerpoint, requireSight, ignoreWalls: true, allowedPoints, sightToken});
     }
     if (!destination || destination.cancelled) return;
@@ -508,8 +518,31 @@ async function teleportToken(token, {destination, centerpoint, animation, option
         if (postAnimation) await postAnimation(token, {destination, ...options});
         await new Events.MovementEvent(token, constants.movementPasses.postTeleport, {destination, animation, teleport: true, action: 'displace'}).run();
     };
-    await Promise.all([teleportLeader(), ...placed.map(([follower, destination]) => teleportToken(follower, {animation, options, destination}))]);
-    for (const follower of blocked) await teleportToken(follower, {animation, options, centerpoint: leaderCenter, range: followerRange, requireSight, ignoreWalls, userId, sightToken});
+    await Promise.all([teleportLeader(), ...placed.map(([follower, destination]) => teleportToken(follower, {animation, options, destination, antimagic}))]);
+    for (const follower of blocked) await teleportToken(follower, {animation, options, centerpoint: leaderCenter, range: followerRange, requireSight, ignoreWalls, userId, sightToken, antimagic});
+}
+/**
+ * Warn that a token can't teleport through antimagic.
+ * @param {foundry.documents.TokenDocument} token  Token that can't teleport.
+ */
+function warnAntimagic(token) {
+    genericUtils.notify('CAT.Teleport.Antimagic', {type: 'warn', format: {name: token.name}});
+}
+/**
+ * Whether a destination lies inside an area of antimagic.
+ * @param {foundry.documents.TokenDocument} token  Token being moved.
+ * @param {object} destination                     Destination position.
+ * @param {number} destination.x                   Destination x.
+ * @param {number} destination.y                   Destination y.
+ * @param {number} [destination.elevation]         Destination elevation.
+ * @param {string} [destination.level]             Destination Level id.
+ * @returns {boolean}
+ */
+function isAntimagicDestination(token, {x, y, elevation, level}) {
+    const position = {x, y};
+    if (elevation !== undefined) position.elevation = elevation;
+    if (level !== undefined) position.level = level;
+    return token.parent.regions.some(region => regionUtils.isAntimagic(region) && token.testInsideRegion(region, position));
 }
 /**
  * Force a token to a new position, prompting a destination crosshair through {@link aimDestinationAs} when none is
@@ -570,11 +603,15 @@ async function displaceToken(token, {sourceToken, destination, centerpoint, anim
  *                                                       Defaults to true.
  * @param {Animations['Animation']} [options.animation]  Teleport animation data (see `Animations.Animation`).
  * @param {object} [options.options]                     Passed to the animation's pre and post macros.
+ * @param {boolean} [options.teleport]                   Magical teleport: refused when either token is in an area of
+ *                                                       antimagic. Defaults to false.
  * @returns {Promise<void>}
  * @example
  * await tokenUtils.swapTokens(token, target);
  */
-async function swapTokens(tokenA, tokenB, {animate = true, animation, options = {}} = {}) {
+async function swapTokens(tokenA, tokenB, {animate = true, animation, options = {}, teleport = false} = {}) {
+    const inField = teleport && [tokenA, tokenB].find(token => actorUtils.hasAntimagic(token.actor));
+    if (inField) return warnAntimagic(inField);
     const spaceAt = (token, other) => {
         const center = other.getCenterPoint();
         const size = token.parent.grid.size;

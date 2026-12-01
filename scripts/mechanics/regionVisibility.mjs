@@ -5,6 +5,7 @@ export async function regionVisibility(workflow) {
     const sourceToken = workflow.token.document;
     const targetToken = workflow.targets.documents[0];
     function isHindering(region) {
+        if (regionUtils.isSuppressed(region, sourceToken) || regionUtils.isSuppressed(region, targetToken)) return false;
         return regionUtils.isObscured(region) || regionUtils.isMagicalDarkness(region);
     }
     const obscuredRegions = new Set([

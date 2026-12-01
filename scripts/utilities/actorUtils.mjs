@@ -492,6 +492,16 @@ function getCastableSpells(actor, {identifiers = []} = {}) {
 }
 
 /**
+ * Whether the actor stands in an area of antimagic.
+ * @param {Actor5e} [actor]  Actor to check.
+ * @returns {boolean}        False when `actor` is undefined.
+ * @example
+ * if (actorUtils.hasAntimagic(target.actor)) return;
+ */
+function hasAntimagic(actor) {
+    return !!actor?.statuses.has('antimagic');
+}
+/**
  * Whether the actor cannot take a reaction: midi records its reaction as used, or it has the system's No Reactions
  * effect.
  * @param {Actor5e} actor  Actor to check.
@@ -755,6 +765,7 @@ function hasTools(actor, baseItems, {equipped = true} = {}) {
         || item.system.activities?.some(activity => activity.type === 'check' && baseItems.some(tool => activity.check.associated.has(tool)))));
 }
 export default {
+    hasAntimagic,
     hasTools,
     getEffects,
     getGroups,
