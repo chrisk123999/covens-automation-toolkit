@@ -1,5 +1,5 @@
 import {effects, manualRolls, regions, weapon} from '../handlers/_module.mjs';
-import {diceSoNice} from '../integration/_modules.mjs';
+import {diceSoNice, gambitsPremades} from '../integration/_modules.mjs';
 import {constants, Events} from '../lib/_module.mjs';
 import {optionalBonus, regionAttacks, regionDamage, regionVisibility} from '../mechanics/_module.mjs';
 import {actorUtils, documentUtils, workflowUtils} from '../utilities/_module.mjs';
@@ -15,6 +15,7 @@ async function refundAborted(workflow) {
 }
 async function preItemRoll(workflow) {
     if (game.settings.get('cat', 'diceSoNice') && game.modules.get('dice-so-nice')?.active) diceSoNice.preItemRoll(workflow);
+    if (game.modules.get('gambits-premades')?.active) gambitsPremades.preItemRoll(workflow);
     let event = await new Events.WorkflowEvent(constants.workflowPasses.preItemRoll, workflow).run();
     await refundAborted(workflow);
     if (event) return false;

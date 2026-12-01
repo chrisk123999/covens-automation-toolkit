@@ -64,7 +64,7 @@ const {formatNumber, getHumanReadableAttributeLabel} = dnd5e.utils;
  *  inputs: Record<string, any>,
  *  workflow: MidiQOL.Workflow|undefined
  * }} params
- * @returns {Promise}
+ * @returns {Promise<boolean|void>} Resolve `false` from a damage bonus to drop its roll.
  */
 
 /**

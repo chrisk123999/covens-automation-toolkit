@@ -264,8 +264,8 @@ async function damage(workflow) {
         }
         if (!bonus.roll._evaluated) await bonus.roll.evaluate({allowInteractive: false});
         bonus.roll.options.type ||= defaultDamageType;
+        if (bonus.use && await bonus.use(workflow, bonuses) === false) continue;
         fullRoll.push(bonus.roll);
-        if (bonus.use) await bonus.use(workflow, bonuses);
     }
     if (fullRoll.length) {
         rolls.push(...fullRoll);
@@ -277,7 +277,7 @@ async function damage(workflow) {
         bonus.roll = targetedRolls[i];
         if (!bonus.roll._evaluated) await bonus.roll.evaluate({allowInteractive: false});
         const type = bonus.roll.options.type ||= defaultDamageType;
-        if (bonus.use) await bonus.use(workflow, bonuses);
+        if (bonus.use && await bonus.use(workflow, bonuses) === false) continue;
         for (const target of bonus.targets) {
             targetedData[target.id] ??= {};
             targetedData[target.id][type] = (targetedData[target.id][type] ?? 0) + (type === 'healing' ? -bonus.roll.total : bonus.roll.total);
