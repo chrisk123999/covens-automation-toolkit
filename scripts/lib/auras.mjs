@@ -59,7 +59,9 @@ function getHostItem(document) {
     if (document.documentName === 'Item') return document;
     if (document.documentName === 'Activity') return document.item;
     if (document.parent?.documentName === 'Item') return document.parent;
-    return effectUtils.getOriginActivitySync(document)?.item;
+    const origin = effectUtils.getOriginSync(document);
+    if (origin?.documentName === 'Item') return origin;
+    if (origin?.item) return origin.item;
 }
 function getTemplate(document, descriptor) {
     if (!descriptor.effect) return;
@@ -518,8 +520,9 @@ function refreshEffect(effect) {
         return refreshTokens(tokens);
     }
     if (!tokens.length) return;
+    const causesSuppression = effect.statuses.has('antimagic');
     const isHost = !isOutput && (hasAuras(effect) || (effect.parent?.documentName === 'Item' && hasAuras(effect.parent)));
-    refreshTokens(tokens, {reindex: isHost || isSourceActor(tokens), enter: false});
+    refreshTokens(tokens, {reindex: isHost || causesSuppression || isSourceActor(tokens), enter: false});
     refreshFiltered(tokens);
 }
 function refreshFiltered(tokens) {
