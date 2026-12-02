@@ -136,6 +136,7 @@ async function sizeCheck(sourceToken, targetToken, identifier, warning = true) {
 }
 async function grapple(sourceToken, targetToken, {activity, rules, flatDC = activity?.save?.dc.value, contest = true, checkSize = true, conditions = [], bonus = 0, escapeDisadvantage = false} = {}) {
     if (!sourceToken.actor || !targetToken.actor) return;
+    if (tokenUtils.getGrappled(sourceToken).some(token => token.id === targetToken.id)) return;
     if (checkSize) {
         if (!await sizeCheck(sourceToken, targetToken, 'grapple')) return;
     }
