@@ -446,7 +446,8 @@ async function recoverSpellSlots(actor, level, {amount = 1} = {}) {
 
 /**
  * Spend the dice picked with {@link dialogUtils.selectHitDie} and roll them with the actor's roll data. Class hit dice
- * are spent from the class; other items spend their uses and roll their configured `diceSize`.
+ * are spent from the class; other items spend their uses and roll their configured `diceSize`. This does not trigger
+ * hit die events.
  * @param {Actor5e} actor           Actor whose roll data the roll uses.
  * @param {Array<{document: Item5e, amount: number}>|false} selections
  *                                  Result of {@link dialogUtils.selectHitDie}.
@@ -474,6 +475,34 @@ async function spendHitDice(actor, selections, {roll = true} = {}) {
     const formula = dice.join(' + ');
     if (!roll || !formula) return {count, formula, roll: undefined};
     return {count, formula, roll: await new Roll(formula, actor.getRollData()).evaluate()};
+}
+
+/**
+ * Roll one hit die from the actor and trigger hit die events. The highest available die is used
+ * when no {@link denomination} is specified. A warning banner is shown when no hit dice remain.
+ * @param {Actor5e} actor                                     Actor who rolls the die.
+ * @param {object} [options]                                  Additional options.
+ * @param {boolean} [options.heal]                            The actor gains hit points equal to the amount rolled plus their con mod.
+ * @param {boolean} [options.spend]                           Spend the die. One must be available even when this is false.
+ * @param {boolean} [options.message]                         Create the default chat card for the roll.
+ * @param {'public'|'self'|'gm'|'blind'} [options.rollMode]   Change the roll mode for the default chat card.
+ * @param {'d4'|'d6'|'d8'|'d10'|'d12'} [options.denomination] The die to spend. Shows a warning if none are available.
+ * @returns {Promise<foundry.dice.Roll[]|null>}               An array containing the roll, or null if no dice were available.
+ * @example
+ * const hd = actor.system.attributes.hd;
+ * if (!hd.value) return;
+ * let denomination = hd.largestAvailable || ('d' + hd.denomination);
+ * if (hd.sizes?.filter(s => hd.bySize['d' + s]).size > 1) {
+ *     const choice = (await dialogUtils.selectHitDie(actor))?.[0];
+ *     if (!choice?.amount) return;
+ *     denomination = choice.document.system.hd.denomination;
+ *  }
+ *  await actorUtils.rollHitDie(actor, {denomination});
+ */
+async function rollHitDie(actor, {denomination, heal = true, spend = true, rollMode, message} = {}) {
+    if ((heal || spend) && !queryUtils.hasPermission(actor, game.user.id))
+        return await queryUtils.query('rollHitDie', queryUtils.gmUser(), {actorUuid: actor.uuid, denomination, heal, spend, rollMode, message});
+    return await actor.rollHitDie({denomination, modifyHitPoints: heal, modifyHitDice: spend}, {}, {create: message, rollMode});
 }
 
 /**
@@ -795,6 +824,7 @@ export default {
     spendSpellSlots,
     recoverSpellSlots,
     spendHitDice,
+    rollHitDie,
     getCastableSpells,
     hasUsedReaction,
     hasNoReactions,

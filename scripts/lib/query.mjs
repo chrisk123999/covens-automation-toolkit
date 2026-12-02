@@ -199,6 +199,10 @@ async function remoteMacro({identifier, rules, source, macroData}, {timeout, use
         return results;
     }
 }
+async function rollHitDie({actorUuid, denomination, heal, spend, rollMode, message}) {
+    const actor = await fromUuid(actorUuid);
+    if (actor) return await actor.rollHitDie({denomination, modifyHitPoints: heal, modifyHitDice: spend}, {}, {create: message, rollMode});
+}
 function registerQueries() {
     const handlers = {
         aimDestination,
@@ -226,7 +230,8 @@ function registerQueries() {
         syntheticItemDataRoll,
         syntheticActivityDataRoll,
         macroWarning,
-        remoteMacro
+        remoteMacro,
+        rollHitDie
     };
     for (const [name, fn] of Object.entries(handlers)) {
         globalThis.CONFIG.queries['cat.' + name] = fn;
