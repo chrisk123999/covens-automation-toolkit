@@ -1003,9 +1003,10 @@ function getResolvedAnimation(document, settingKey, {source, identifier, rules} 
     const options = {};
     if (animation.config) Object.keys(animation.config).forEach(key => options[key] = isGeneric ? getGenericAnimationConfig(document, source, identifier, settingKey, key) : getAnimationConfig(document, settingKey, key));
     animationUtils.clearUnavailableSounds(options);
-    if (animation.ownSound || !options.sound) return {animation, options};
+    const animationMacros = animation.getMacros(options);
+    if (animation.ownSound || !options.sound) return {animation: animationMacros !== animation.macros ? Object.assign(Object.create(animation), {macros: animationMacros}) : animation, options};
     let played = false;
-    const macros = Object.fromEntries(Object.entries(animation.macros).map(([key, macro]) => [key, (...args) => {
+    const macros = Object.fromEntries(Object.entries(animationMacros).map(([key, macro]) => [key, (...args) => {
         if (!played) animationUtils.playSound(options.sound, {volume: options.soundVolume});
         played = true;
         return macro(...args);

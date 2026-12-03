@@ -2130,6 +2130,44 @@
         "SoundVolume": {
             "Label": "Sound Volume",
             "Hint": "Volume of the sound."
+        },
+        "Animation": {
+            "Manual": {
+                "Label": "Manual",
+                "Hint": "Choose the animation files directly.",
+                "Cast": {
+                    "Label": "Cast Animation",
+                    "Hint": "Plays on the caster."
+                },
+                "Beam": {
+                    "Label": "Beam Animation",
+                    "Hint": "Plays from the caster to each target."
+                },
+                "Hit": {
+                    "Label": "Hit Effect Animation",
+                    "Hint": "Plays on each target that is hit."
+                },
+                "Token": {
+                    "Label": "Token Animation",
+                    "Hint": "Plays on each affected token."
+                },
+                "Area": {
+                    "Label": "Area Animation",
+                    "Hint": "Plays once over the whole area."
+                },
+                "Fill": {
+                    "Label": "Area Fill Animation",
+                    "Hint": "Loops inside the area until it is removed."
+                },
+                "WallStrip": {
+                    "Label": "Wall Strip Animation",
+                    "Hint": "Loops along each wall segment until the wall is removed."
+                },
+                "Aura": {
+                    "Label": "Aura Animation",
+                    "Hint": "Loops on the token while the effect lasts."
+                }
+            }
         }
     }
 }

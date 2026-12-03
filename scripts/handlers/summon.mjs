@@ -128,7 +128,7 @@ async function pickCompendiumActors(item, entry, rollData) {
         genericUtils.notify('CAT.Macros.Summon.NoMatching', {type: 'warn'});
         return [];
     }
-    const userId = compendium.ownerPicks ? queryUtils.firstOwner(item.actor, true) : queryUtils.gmID();
+    const userId = compendium.ownerPicks === false ? queryUtils.gmID() : queryUtils.firstOwner(item.actor, true);
     const prompt = _loc('CAT.Macros.Summon.Pick', {count});
     const selection = await dialogUtils.selectDocumentDialog(item.name, prompt, documents, {max: count, showCR: true, sort: 'cr', userId});
     if (!selection) return [];

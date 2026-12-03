@@ -1,5 +1,8 @@
 # 0.1.12 Release:
 ## Update Notes:
+- Animations can register `manual` roles. The Medkit's Manual toggle then shows one file field per role.
+- New `animationUtils.pickFile` returns the first Sequencer database path that exists.
+- The summon picker goes to the item's owner unless Owner Picks is turned off.
 - New `tokenCreated` and `tokenDeleted` movement passes.
 - `tokenUtils.grapple` accepts `escapeDisadvantage`, giving the target disadvantage on checks to escape that grapple.
 - New `tokenUtils.getLinearDistanceMoved` returns how far a token moved in a straight line at the end of its movement. Its `toward` option only counts a line that points toward a given token.
