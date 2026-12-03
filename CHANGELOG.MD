@@ -1,16 +1,17 @@
 # 0.1.12 Release:
 ## Update Notes:
-- Animations can register `manual` roles. The Medkit's Manual toggle then shows one file field per role.
 - New `animationUtils.pickFile` returns the first Sequencer database path that exists.
-- The summon picker goes to the item's owner unless Owner Picks is turned off.
+- New `animationUtils.resolveFile` resolves Sequencer database paths.
 - New `tokenCreated` and `tokenDeleted` movement passes.
-- `tokenUtils.grapple` accepts `escapeDisadvantage`, giving the target disadvantage on checks to escape that grapple.
 - New `tokenUtils.getLinearDistanceMoved` returns how far a token moved in a straight line at the end of its movement. Its `toward` option only counts a line that points toward a given token.
-- An effect with `flags.cat.follow.leader` set to a token uuid makes its owner's token move along with that token.
-- Grappled creatures are dragged behind their grappler along its path, stopped by walls. Dragging costs 1 extra foot per foot unless the creature is two or more sizes smaller (or Tiny under the 2024 rules).
 - New Drag Grappled Creatures setting in Mechanics, and a matching toggle on each grapple's CatKit.
+- Animations can register `manual` roles. The Medkit's Manual toggle then shows one file field per role.
+- Summon token images accept Sequencer database paths, comma-separated to fall back.
+- The summon picker goes to the item's owner unless Owner Picks is turned off.
+- `tokenUtils.grapple` accepts `escapeDisadvantage`, giving the target disadvantage on checks to escape that grapple.
+- Grappled creatures are dragged behind their grappler along its path, stopped by walls. Dragging costs 1 extra foot per foot unless the creature is two or more sizes smaller (or Tiny under the 2024 rules).
 - A grapple ends when the grappler or target moves out of reach.
-- Summon token images accept Sequencer database paths, comma-separated to fall back. New `animationUtils.resolveFile` resolves them.
+- An effect with `flags.cat.follow.leader` set to a token uuid makes its owner's token move along with that token.
 - Antimagic Field: magical activities, bonuses and teleports skip creatures inside the field, magic weapons and ammunition lose their bonus against them, and magical walls, lights and darkness are suppressed where the field covers them.
 - A damage bonus whose `onUse` returns `false` is dropped from the roll.
 - Effects removed by a CAT special duration are deleted with `expiry-reason` set to `cat:specialDuration`.
