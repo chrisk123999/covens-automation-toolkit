@@ -5,7 +5,7 @@
  */
 import {itemEvents} from '../events/_module.mjs';
 import {constants, Events, Logging} from '../lib/_module.mjs';
-import {animationUtils, compendiumUtils, dataUtils, documentUtils, effectUtils, genericUtils, itemUtils, queryUtils} from './_module.mjs';
+import {actorUtils, animationUtils, compendiumUtils, dataUtils, documentUtils, effectUtils, genericUtils, itemUtils, queryUtils} from './_module.mjs';
 /**
  * The registered automation applied to an item, matched on its identifier, rules and flagged source. With no source
  * flagged, only an automation whose own document is this item matches. Returns undefined when the item has no
@@ -727,14 +727,18 @@ function scalesMatch(registeredScale, targetScale) {
     return true;
 }
 /**
- * The class or subclass on this actor that a scale should be written to.
+ * The item on this actor that a scale should be written to.
  * @param {Actor5e} actor      Actor to act on.
- * @param {string} identifier  Class or subclass identifier.
+ * @param {string} key         Item key, such as `class:cleric` or `race:dragonborn`.
  * @returns {Item5e|undefined}
  */
-function resolveScaleHolder(actor, identifier) {
-    if (!identifier) return;
-    return actor.classes[identifier] ?? actor.itemTypes.subclass.find(subclass => subclass.identifier === identifier);
+function resolveScaleHolder(actor, key) {
+    let [type, identifier] = key.split(':');
+    if (!identifier) {
+        identifier = type;
+        type = undefined;
+    }
+    return actorUtils.getItemByIdentifier(actor, identifier, {type});
 }
 /**
  * Write the scale advancements an automation registers onto the owning actor's class or subclass. The target comes from
@@ -754,20 +758,24 @@ async function updateScales(item, {automation} = {}) {
 }
 function collectScaleUpdates(item, automation, updates = []) {
     automation ??= getCurrentAutomation(item);
-    if (!automation) return updates;
+    if (!automation?.scales?.length) return updates;
     const rules = documentUtils.getRules(item);
+    let migratedKey;
+    const warnData = `\n\t(item) ${item.uuid} (source) ${automation.source} (rules) ${automation.rules} (item identifier) ${automation.identifier}`;
     const classIdentifier = getConfigValue(item, 'classIdentifier');
+    if (classIdentifier) {
+        migratedKey = `class:${classIdentifier}`;
+        Logging.addEntry(Logging.WARNING, `classIdentifier is deprecated. Use Scale.itemKey with a value shaped like '${migratedKey}'.${warnData}`);
+    }
     const subclassIdentifier = getConfigValue(item, 'subclassIdentifier');
-    if (!classIdentifier && !subclassIdentifier) return updates;
-    automation.scales?.forEach(scaleData => {
-        let scale = constants.scales.getScaleByIdentifier(scaleData.identifier, {rules, source: scaleData.source});
-        let targetIdentifier = classIdentifier;
-        if (!scale && subclassIdentifier) {
-            scale = constants.scales.getScaleByIdentifier(scaleData.identifier, {rules, source: automation.source});
-            targetIdentifier = subclassIdentifier;
-        }
+    if (subclassIdentifier) {
+        migratedKey = `subclass:${subclassIdentifier}`;
+        Logging.addEntry(Logging.WARNING, `subclassIdentifier is deprecated. Use Scale.itemKey with a value shaped like '${migratedKey}'.${warnData}`);
+    }
+    automation.scales.forEach(scaleData => {
+        const scale = constants.scales.getScaleByIdentifier(scaleData.identifier, {rules, source: scaleData.source});
         if (!scale) return;
-        const classItem = resolveScaleHolder(item.actor, targetIdentifier) ?? resolveScaleHolder(item.actor, subclassIdentifier);
+        const classItem = resolveScaleHolder(item.actor, scaleData.itemKey || migratedKey);
         if (!classItem) return;
         const scaleValue = classItem.advancement.byType?.ScaleValue?.find(i => i.configuration.identifier === scale.identifier);
         if (scaleValue && scalesMatch(scale, scaleValue)) return;

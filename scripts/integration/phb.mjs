@@ -37,7 +37,7 @@ async function registerScales() {
                     source: 'dnd-players-handbook',
                     rules: documentUtils.getRules(document),
                     identifier: scale.identifier,
-                    classIdentifier: documentUtils.getIdentifier(document),
+                    itemKey: `${document.type}:${documentUtils.getIdentifier(document)}`,
                     data: scale.toObject()
                 });
             });

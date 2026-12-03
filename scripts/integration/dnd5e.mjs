@@ -48,7 +48,7 @@ async function registerScales() {
                     source: game.system.id,
                     rules: documentUtils.getRules(document),
                     identifier: scale.identifier,
-                    classIdentifier: documentUtils.getIdentifier(document),
+                    itemKey: `${document.type}:${documentUtils.getIdentifier(document)}`,
                     data: scale.toObject()
                 });
             });
