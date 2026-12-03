@@ -13,6 +13,7 @@
 - Summon token images accept Sequencer database paths, comma-separated to fall back. New `animationUtils.resolveFile` resolves them.
 - Antimagic Field: magical activities, bonuses and teleports skip creatures inside the field, magic weapons and ammunition lose their bonus against them, and magical walls, lights and darkness are suppressed where the field covers them.
 - A damage bonus whose `onUse` returns `false` is dropped from the roll.
+- Effects removed by a CAT special duration are deleted with `expiry-reason` set to `cat:specialDuration`.
 ## Bug Fixes:
 - Optional bonuses with no formula, such as the Arcane Jolt heal rider, no longer error when taken.
 - Summon placement works for creatures with wildcard token images.
