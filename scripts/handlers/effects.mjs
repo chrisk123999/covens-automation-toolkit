@@ -43,7 +43,7 @@ function applyActiveEffect(actor, change, current, delta, changes) {
         const newValue = existing ? String(existing) + ', ' + String(change.value) : String(change.value);
         genericUtils.setProperty(actor, change.key, newValue);
         changes[change.key] = newValue;
-        return true; 
+        return true;
     } else if (change.key === 'flags.cat.ignoreDifficultTerrain.tokens') {
         const existing = genericUtils.getProperty(actor, change.key);
         const val = String(change.value).trim().toLowerCase();
@@ -77,7 +77,7 @@ function activityDC(effect) {
     if (!changes.some(change => change.key === 'flags.midi-qol.OverTime' && change.value.includes('$activity.dc'))) return;
     const activity = effectUtils.getOriginActivitySync(effect);
     const dc = activity?.save?.dc?.value ?? activity?.item?.system.activities?.find(i => i.save?.dc?.value)?.save.dc.value ?? activity?.actor?.system.abilities[activity.spellcastingAbility]?.dc;
-    if (!dc) return Logging.addEntry('WARNING', 'No save DC found for $activity.dc on effect ' + effect.name + ' (origin: ' + effect.origin + ')');
+    if (!dc) return Logging.addEntry(Logging.WARNING, 'No save DC found for $activity.dc on effect ' + effect.name + ' (origin: ' + effect.origin + ')');
     effect.updateSource({'system.changes': changes.map(change => change.key === 'flags.midi-qol.OverTime' ? {...change, value: change.value.replaceAll('$activity.dc', dc)} : change)});
 }
 function animationSource(effect) {
@@ -198,9 +198,9 @@ async function refreshDisableConditions(actor, {token} = {}) {
     for (const effect of actorUtils.getEffects(actor, {includeItemEffects: true})) {
         const conditions = effect.flags.cat?.disableCondition;
         if (!conditions?.length) continue;
-        const shouldDisable = conditions.some(condition => 
+        const shouldDisable = conditions.some(condition =>
             (condition.startsWith('!') && !actor.statuses.has(condition.slice(1))) ||
-            actor.statuses.has(condition) || 
+            actor.statuses.has(condition) ||
             equippedTypes.has(condition) ||
             (condition === 'combatTurn' && !isCombatTurn(actor, token))
         );

@@ -30,12 +30,12 @@ async function getCardData(wrapped, ...args) {
 }
 function patch(enabled) {
     if (enabled) {
-        Logging.addEntry('DEBUG', 'Patching: dnd5e.documents.Item5e.prototype.prepareFinalAttributes', {force: true});
+        Logging.addEntry(Logging.DEBUG, 'Patching: dnd5e.documents.Item5e.prototype.prepareFinalAttributes', {force: true});
         libWrapper.register('cat', 'dnd5e.documents.Item5e.prototype.prepareFinalAttributes', prepareFinalAttributes, 'WRAPPER');
         libWrapper.register('cat', 'dnd5e.dataModels.item.WeaponData.prototype.masteryOptions', masteryOptions, 'WRAPPER');
         libWrapper.register('cat', 'dnd5e.dataModels.abstract.ItemDataModel.prototype.getCardData', getCardData, 'WRAPPER');
     } else {
-        Logging.addEntry('DEBUG', 'Unpatching: dnd5e.documents.Item5e.prototype.prepareFinalAttributes');
+        Logging.addEntry(Logging.DEBUG, 'Unpatching: dnd5e.documents.Item5e.prototype.prepareFinalAttributes');
         libWrapper.unregister('cat', 'dnd5e.documents.Item5e.prototype.prepareFinalAttributes');
         libWrapper.unregister('cat', 'dnd5e.dataModels.item.WeaponData.prototype.masteryOptions');
         libWrapper.unregister('cat', 'dnd5e.dataModels.abstract.ItemDataModel.prototype.getCardData');

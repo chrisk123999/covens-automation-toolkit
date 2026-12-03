@@ -6,7 +6,7 @@ async function create(wrapped, data = [], operation = {}) {
         const effectData = data[i];
         if (effectData.start && effectData.start.time === undefined) effectData.start.time = game.time.worldTime; // possible midi bug for active effect parents to placed regions
         if (await effectEvents.doCreateActiveEffect(effectData, operation)) {
-            Logging.addEntry('DEBUG', `Effect creation prevented by doCreate event | Parent UUID: ${operation.parent?.uuid ?? operation.parentUuid} | Effect: ${i + 1} of ${data.length}`);
+            Logging.addEntry(Logging.DEBUG, `Effect creation prevented by doCreate event | Parent UUID: ${operation.parent?.uuid ?? operation.parentUuid} | Effect: ${i + 1} of ${data.length}`);
             continue;
         }
         filtered.push(effectData);
@@ -15,10 +15,10 @@ async function create(wrapped, data = [], operation = {}) {
 }
 function patch(enabled) {
     if (enabled) {
-        Logging.addEntry('DEBUG', 'Patching: ActiveEffect.implementation.createDocuments');
+        Logging.addEntry(Logging.DEBUG, 'Patching: ActiveEffect.implementation.createDocuments');
         libWrapper.register('cat', 'ActiveEffect.implementation.createDocuments', create, 'MIXED');
     } else {
-        Logging.addEntry('DEBUG', 'Unpatching: ActiveEffect.implementation.createDocuments');
+        Logging.addEntry(Logging.DEBUG, 'Unpatching: ActiveEffect.implementation.createDocuments');
         libWrapper.unregister('cat', 'ActiveEffect.implementation.createDocuments');
     }
 }

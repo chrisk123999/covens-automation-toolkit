@@ -31,10 +31,10 @@ function getMovementCostFunction(wrapped, options) {
 }
 function patch(enabled) {
     if (enabled) {
-        Logging.addEntry('DEBUG', 'Patching: foundry.canvas.placeables.Token.prototype._getMovementCostFunction', {force: true});
+        Logging.addEntry(Logging.DEBUG, 'Patching: foundry.canvas.placeables.Token.prototype._getMovementCostFunction', {force: true});
         libWrapper.register('cat', 'foundry.canvas.placeables.Token.prototype._getMovementCostFunction', getMovementCostFunction, 'WRAPPER');
     } else {
-        Logging.addEntry('DEBUG', 'Unpatching: foundry.canvas.placeables.Token.prototype._getMovementCostFunction');
+        Logging.addEntry(Logging.DEBUG, 'Unpatching: foundry.canvas.placeables.Token.prototype._getMovementCostFunction');
         libWrapper.unregister('cat', 'foundry.canvas.placeables.Token.prototype._getMovementCostFunction');
     }
 }

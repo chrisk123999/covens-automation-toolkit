@@ -12,7 +12,7 @@ const patches = [
 ];
 function patch(enabled) {
     for (const entry of patches) {
-        Logging.addEntry('DEBUG', (enabled ? 'Patching: ' : 'Unpatching: ') + entry.path, {force: true});
+        Logging.addEntry(Logging.DEBUG, (enabled ? 'Patching: ' : 'Unpatching: ') + entry.path, {force: true});
         if (enabled) libWrapper.register('cat', entry.path, entry.fn, entry.wrapType);
         else libWrapper.unregister('cat', entry.path);
     }

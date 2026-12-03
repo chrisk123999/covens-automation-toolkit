@@ -16,7 +16,7 @@ const scheduleFlush = foundry.utils.debounce(() => enqueueWrite(flush), 50);
 function logOnce(key, message) {
     if (state.loggedErrors.has(key)) return;
     state.loggedErrors.add(key);
-    Logging.addEntry('ERROR', message, {force: true});
+    Logging.addEntry(Logging.ERROR, message, {force: true});
 }
 function isAuraEffect(effect) {
     return !!effect.flags.cat?.aura;
@@ -433,12 +433,12 @@ async function flush() {
     if (!operations.length) return;
     const failure = await writeBatch(operations);
     if (!failure) return;
-    Logging.addEntry('WARNING', 'Batched aura effect sync failed, retrying per actor: ' + failure);
+    Logging.addEntry(Logging.WARNING, 'Batched aura effect sync failed, retrying per actor: ' + failure);
     await Promise.all(dirty.map(async actor => {
         const actorOperations = getSyncOperations(actor, {legacy});
         if (!actorOperations.length) return;
         const actorFailure = await writeBatch(actorOperations);
-        if (actorFailure) Logging.addEntry('ERROR', 'Aura effect sync failed for ' + actor.name + ': ' + actorFailure, {force: true});
+        if (actorFailure) Logging.addEntry(Logging.ERROR, 'Aura effect sync failed for ' + actor.name + ': ' + actorFailure, {force: true});
     }));
 }
 async function writeBatch(operations) {
@@ -450,7 +450,7 @@ async function writeBatch(operations) {
     }
 }
 function enqueueWrite(callback) {
-    state.writes = state.writes.then(callback).catch(error => Logging.addEntry('ERROR', 'Aura effect sync failed: ' + error.message, {force: true}));
+    state.writes = state.writes.then(callback).catch(error => Logging.addEntry(Logging.ERROR, 'Aura effect sync failed: ' + error.message, {force: true}));
     return state.writes;
 }
 function reconcile() {
@@ -590,7 +590,7 @@ async function runTriggers(target, entries, event, turnKey) {
     }
 }
 function enqueue(callback) {
-    state.queue = state.queue.then(callback).catch(error => Logging.addEntry('ERROR', 'Aura trigger failed: ' + error.message, {force: true}));
+    state.queue = state.queue.then(callback).catch(error => Logging.addEntry(Logging.ERROR, 'Aura trigger failed: ' + error.message, {force: true}));
     return state.queue;
 }
 function membershipTriggers(diffs) {

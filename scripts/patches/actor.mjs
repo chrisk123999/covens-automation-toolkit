@@ -307,26 +307,26 @@ async function rollHitDie(wrapped, config = {}, dialog = {}, message = {}) {
 
 function patch(enabled) {
     if (enabled) {
-        Logging.addEntry('DEBUG', 'Patching: CONFIG.Actor.documentClass.prototype.rollAbilityCheck');
+        Logging.addEntry(Logging.DEBUG, 'Patching: CONFIG.Actor.documentClass.prototype.rollAbilityCheck');
         libWrapper.register('cat', 'CONFIG.Actor.documentClass.prototype.rollAbilityCheck', check, 'MIXED');
-        Logging.addEntry('DEBUG', 'Patching: CONFIG.Actor.documentClass.prototype.rollSkill');
+        Logging.addEntry(Logging.DEBUG, 'Patching: CONFIG.Actor.documentClass.prototype.rollSkill');
         libWrapper.register('cat', 'CONFIG.Actor.documentClass.prototype.rollSkill', skill, 'MIXED');
-        Logging.addEntry('DEBUG', 'Patching: CONFIG.Actor.documentClass.prototype.rollSavingThrow');
+        Logging.addEntry(Logging.DEBUG, 'Patching: CONFIG.Actor.documentClass.prototype.rollSavingThrow');
         libWrapper.register('cat', 'CONFIG.Actor.documentClass.prototype.rollSavingThrow', save, 'MIXED');
-        Logging.addEntry('DEBUG', 'Patching: CONFIG.Actor.documentClass.prototype.rollToolCheck');
+        Logging.addEntry(Logging.DEBUG, 'Patching: CONFIG.Actor.documentClass.prototype.rollToolCheck');
         libWrapper.register('cat', 'CONFIG.Actor.documentClass.prototype.rollToolCheck', tool, 'MIXED');
-        Logging.addEntry('DEBUG', 'Patching: CONFIG.Actor.documentClass.prototype.rollHitDie');
+        Logging.addEntry(Logging.DEBUG, 'Patching: CONFIG.Actor.documentClass.prototype.rollHitDie');
         libWrapper.register('cat', 'CONFIG.Actor.documentClass.prototype.rollHitDie', rollHitDie, 'MIXED');
     } else {
-        Logging.addEntry('DEBUG', 'Unpatching: CONFIG.Actor.documentClass.prototype.rollAbilityCheck');
+        Logging.addEntry(Logging.DEBUG, 'Unpatching: CONFIG.Actor.documentClass.prototype.rollAbilityCheck');
         libWrapper.unregister('cat', 'CONFIG.Actor.documentClass.prototype.rollAbilityCheck');
-        Logging.addEntry('DEBUG', 'Unpatching: CONFIG.Actor.documentClass.prototype.rollSkill');
+        Logging.addEntry(Logging.DEBUG, 'Unpatching: CONFIG.Actor.documentClass.prototype.rollSkill');
         libWrapper.unregister('cat', 'CONFIG.Actor.documentClass.prototype.rollSkill');
-        Logging.addEntry('DEBUG', 'Unpatching: CONFIG.Actor.documentClass.prototype.rollSavingThrow');
+        Logging.addEntry(Logging.DEBUG, 'Unpatching: CONFIG.Actor.documentClass.prototype.rollSavingThrow');
         libWrapper.unregister('cat', 'CONFIG.Actor.documentClass.prototype.rollSavingThrow');
-        Logging.addEntry('DEBUG', 'Unpatching: CONFIG.Actor.documentClass.prototype.rollToolCheck');
+        Logging.addEntry(Logging.DEBUG, 'Unpatching: CONFIG.Actor.documentClass.prototype.rollToolCheck');
         libWrapper.unregister('cat', 'CONFIG.Actor.documentClass.prototype.rollToolCheck');
-        Logging.addEntry('DEBUG', 'Unpatching: CONFIG.Actor.documentClass.prototype.rollHitDie');
+        Logging.addEntry(Logging.DEBUG, 'Unpatching: CONFIG.Actor.documentClass.prototype.rollHitDie');
         libWrapper.unregister('cat', 'CONFIG.Actor.documentClass.prototype.rollHitDie');
     }
 }

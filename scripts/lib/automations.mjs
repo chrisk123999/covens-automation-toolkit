@@ -237,7 +237,7 @@ export class RegisteredAutomations {
         });
         this.automations.set(data.uuid, automation);
         this.sources.add(data.source);
-        Logging.addEntry('DEBUG', 'Automation Registered: ' + data.identifier + ' from ' + data.source + ' with version ' + data.version);
+        Logging.addEntry(Logging.DEBUG, 'Automation Registered: ' + data.identifier + ' from ' + data.source + ' with version ' + data.version);
         return true;
     }
 
@@ -351,7 +351,7 @@ export class RegisteredAutomations {
         }
         if (this.automations.size !== initialSize) {
             this.sources.delete(source);
-            Logging.addEntry('DEBUG', 'Unregistered all automations from source: ' + source);
+            Logging.addEntry(Logging.DEBUG, 'Unregistered all automations from source: ' + source);
         }
     }
     unregisterAutomation(source, identifier, rules) {
@@ -362,12 +362,12 @@ export class RegisteredAutomations {
             }
         }
         if (this.automations.size !== initialSize) {
-            Logging.addEntry('DEBUG', 'Unregistered automation: ' + identifier + ' from ' + source + ' (' + rules + ')');
+            Logging.addEntry(Logging.DEBUG, 'Unregistered automation: ' + identifier + ' from ' + source + ' (' + rules + ')');
         }
     }
     unregisterUuid(uuid) {
         if (this.automations.delete(uuid)) {
-            Logging.addEntry('DEBUG', 'Unregistered automation with uuid: ' + uuid);
+            Logging.addEntry(Logging.DEBUG, 'Unregistered automation with uuid: ' + uuid);
         }
     }
 }

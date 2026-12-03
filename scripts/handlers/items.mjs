@@ -12,7 +12,7 @@ async function updateHash(item, {create = false, remove = false} = {}) {
     const hash = automationUtils.getDocumentHash(item);
     const oldHash = automationUtils.getStoredHash(item);
     if (hash === oldHash) return;
-    Logging.addEntry('DEBUG', 'Updating document hash with: ' + hash + ' from ' + (oldHash ?? 'none'));
+    Logging.addEntry(Logging.DEBUG, 'Updating document hash with: ' + hash + ' from ' + (oldHash ?? 'none'));
     await automationUtils.setDocumentHash(item, hash);
     if (create) {
         constants.automations.registerAutomation({
@@ -26,12 +26,12 @@ async function updateHash(item, {create = false, remove = false} = {}) {
     }
 }
 async function hashCompendium(compendium, {register = false} = {}) {
-    const index = await compendium.getIndex({ 
+    const index = await compendium.getIndex({
         fields: [
             'flags.cat.automation',
             'system.source',
             'system.identifier'
-        ] 
+        ]
     });
     const promises = [];
     const documentType = compendium.metadata.type;

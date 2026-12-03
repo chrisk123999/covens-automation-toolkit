@@ -1320,12 +1320,12 @@ export default class MedkitApp extends CatApp {
             const id = item.uuid;
             if (visited.has(id)) return;
             if (item.flags.cat?.ignoreItem) {
-                Logging.addEntry('WARNING', `Ignored in mass apply: ${item.name} (ID: ${item.id})`);
+                Logging.addEntry(Logging.WARNING, `Ignored in mass apply: ${item.name} (ID: ${item.id})`);
                 visited.add(id);
                 return;
             }
             if (visiting.has(id)) {
-                Logging.addEntry('WARNING', 'Circular dependency detected involving item:' + item.name + '(ID: ' + item.id + ')');
+                Logging.addEntry(Logging.WARNING, 'Circular dependency detected involving item:' + item.name + '(ID: ' + item.id + ')');
                 cycleDetected = true;
                 return;
             }

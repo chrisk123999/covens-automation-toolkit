@@ -5,6 +5,12 @@ const macroWarnings = {};
 const embeddedMacroErrors = {};
 const registrationErrors = {};
 const attributeErrors = {};
+const LEVELS = {
+    DEBUG: 'DEBUG',
+    ERROR: 'ERROR',
+    INFO: 'INFO',
+    WARNING: 'WARNING'
+};
 const COLORS = {
     DEFAULT: 'orange',
     DEBUG: 'orange',
@@ -136,5 +142,6 @@ export default {
     group,
     groupEnd,
     addMacroWarning,
-    log
+    log,
+    ...LEVELS
 };
