@@ -1,5 +1,6 @@
 # 0.1.12 Release:
 ## Update Notes:
+- **BREAKING**: registered advancement scales now require `itemKey`, a replacement for `classIdentifier`. This expands support for scales to backgrounds, feats, and races.
 - New `animationUtils.pickFile` returns the first Sequencer database path that exists.
 - New `animationUtils.resolveFile` resolves Sequencer database paths.
 - New `tokenCreated` and `tokenDeleted` movement passes.
