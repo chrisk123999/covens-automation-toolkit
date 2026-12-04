@@ -1,3 +1,8 @@
+# 0.1.13 Release:
+## Update Notes:
+- The troubleshooter checks that midi-qol warns or blocks when an Incapacitated actor acts.
+- An effect with `flags.cat.follow.mode` set to `ride` makes its owner's token ride on the leader.
+
 # 0.1.12 Release:
 ## Update Notes:
 - **BREAKING**: registered advancement scales now require `itemKey`, a replacement for `classIdentifier`. This expands support for scales to backgrounds, feats, and races.
