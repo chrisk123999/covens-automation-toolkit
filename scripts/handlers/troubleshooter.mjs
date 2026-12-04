@@ -1,6 +1,7 @@
 import * as applications from '../applications/_module.mjs';
 import {constants, Logging} from '../lib/_module.mjs';
 import {animationUtils, automationUtils, genericUtils} from '../utilities/_module.mjs';
+import updates from './updates.mjs';
 
 const TROUBLESHOOTER = {
     modules: {
@@ -192,6 +193,28 @@ const VERSIONS_CHECK = {
         detail: outdated ? _loc('CAT.Troubleshooter.Required.Outdated', {version, minimum}) : version
     }))
 };
+const COMPENDIUM_SETTINGS = ['monsterCompendiums', 'itemCompendiums', 'spellCompendiums', 'macroCompendiums'];
+const MISSING_COMPENDIUMS_CHECK = {
+    id: 'required.missingCompendiums',
+    section: 'required',
+    group: 'CAT.Troubleshooter.Groups.MissingCompendiums',
+    run: () => {
+        const sources = COMPENDIUM_SETTINGS.flatMap(key => Object.entries(game.settings.get('cat', key))
+            .filter(([id, data]) => data.enabled && data.pack && !game.packs.has(id))
+            .map(([id]) => ({status: 'fail', label: _loc(`CAT.Settings.${key.capitalize()}.Name`), detail: id})));
+        const backup = game.settings.get('cat', 'backupCompendium');
+        if (game.settings.get('cat', 'automaticBackups') && !game.packs.has(backup)) sources.push({status: 'fail', label: _loc('CAT.Settings.BackupCompendium.Name'), detail: backup || _loc('CAT.Troubleshooter.Report.NotSet')});
+        return sources;
+    },
+    fix: async () => {
+        for (const key of COMPENDIUM_SETTINGS) {
+            const data = foundry.utils.deepClone(game.settings.get('cat', key));
+            for (const [id, source] of Object.entries(data)) if (source.pack && !game.packs.has(id)) source.enabled = false;
+            await game.settings.set('cat', key, data);
+        }
+        if (!game.packs.has(game.settings.get('cat', 'backupCompendium'))) await game.settings.set('cat', 'automaticBackups', false);
+    }
+};
 const REPORT_CHECKS = [
     {
         id: 'foundry.versions',
@@ -378,6 +401,8 @@ const REPORT_CHECKS = [
 function registerChecks() {
     constants.troubleshooter.registerTroubleshooterChecks([
         VERSIONS_CHECK,
+        updates.TROUBLESHOOTER_CHECK,
+        MISSING_COMPENDIUMS_CHECK,
         ...Object.entries(TROUBLESHOOTER.requiredSettings).flatMap(([module, settings]) => Object.entries(settings).map(([key, setting]) => settingCheck({module, key, ...setting}))),
         AUTOMATIONS_CHECK,
         ...TROUBLESHOOTER.modules.defunct.map(id => moduleCheck(id, 'Defunct')),
@@ -393,8 +418,15 @@ const CARDS = {
     },
     settings: {
         sections: ['required'],
-        filter: check => check.id !== VERSIONS_CHECK.id,
+        filter: check => ![VERSIONS_CHECK.id, updates.TROUBLESHOOTER_CHECK.id].includes(check.id),
         select: row => row.status === 'fail'
+    },
+    automations: {
+        sections: ['modules'],
+        filter: check => check.id === AUTOMATIONS_CHECK.id,
+        select: row => row.status === 'fail',
+        enabled: () => game.settings.get('cat', 'outdatedAutomationsCard'),
+        actions: ['open', 'massApply']
     },
     modules: {
         sections: ['modules'],
@@ -406,13 +438,24 @@ const CARD_ACTIONS = {
     open: () => {
         new applications.TroubleshooterApp().render({force: true});
         return false;
+    },
+    massApply: () => {
+        new applications.WorldMedkit().render({force: true});
+        return false;
     }
+};
+const ACTION_STYLES = {
+    fix: {role: 'positive', icon: 'fa-solid fa-wrench'},
+    open: {role: 'neutral', icon: 'fa-solid fa-up-right-from-square'},
+    massApply: {role: 'positive', icon: 'fa-solid fa-kit-medical'}
 };
 async function cardRows(card) {
     const {sections, filter, select = () => true} = CARDS[card];
     return (await constants.troubleshooter.run({sections, filter})).filter(select);
 }
 async function startup() {
+    await Promise.resolve();
+    await Promise.allSettled(constants.automations.pending);
     versionRequirements().filter(({outdated}) => outdated).forEach(({module, id, minimum, version}) => genericUtils.notify('CAT.Troubleshooter.OutdatedDependency', {
         type: 'error',
         permanent: true,
@@ -420,17 +463,17 @@ async function startup() {
     }));
     for (const card of Object.keys(CARDS)) {
         await ChatMessage.deleteDocuments(game.messages.filter(message => message.getFlag('cat', 'troubleshooter') === card).map(message => message.id));
-        if (game.settings.get('cat', 'hideTroubleshooterWarnings')) continue;
+        if (game.settings.get('cat', 'hideTroubleshooterWarnings') || CARDS[card].enabled?.() === false) continue;
         const rows = await cardRows(card);
         if (!rows.length) continue;
-        const actions = ['open', 'fix'].filter(action => action !== 'fix' || rows.some(row => row.fixable));
+        const actions = (CARDS[card].actions ?? ['open', 'fix']).filter(action => action !== 'fix' || rows.some(row => row.fixable));
         await ChatMessage.create({
             speaker: {alias: _loc('CAT.Troubleshooter.Title')},
             whisper: ChatMessage.getWhisperRecipients('GM').map(user => user.id),
             content: await foundry.applications.handlebars.renderTemplate('modules/cat/templates/troubleshooter/card.hbs', {
                 message: `CAT.Troubleshooter.Card.${card}`,
                 groups: Object.entries(Object.groupBy(rows, row => row.group ?? '')).map(([label, rows]) => ({label, rows})),
-                actions: actions.map(action => ({action, label: `CAT.Troubleshooter.Card.${action}`, role: action === 'fix' ? 'positive' : 'neutral', icon: action === 'fix' ? 'fa-solid fa-wrench' : 'fa-solid fa-up-right-from-square'}))
+                actions: actions.map(action => ({action, label: `CAT.Troubleshooter.Card.${action}`, ...ACTION_STYLES[action]}))
             }),
             flags: {cat: {troubleshooter: card}}
         });

@@ -1,5 +1,5 @@
 import * as events from './events/_module.mjs';
-import {activities, antimagic, chat, combat, contextmenu, customMacros, effects, quickConditions, sounds, summon, targetRollModes, troubleshooter, welcome} from './handlers/_module.mjs';
+import {activities, antimagic, chat, combat, contextmenu, credits, customMacros, effects, quickConditions, sounds, summon, targetRollModes, troubleshooter, updates, welcome} from './handlers/_module.mjs';
 import {animationModules, dae, ddbi, macroautocomplete, tidy5e, vae} from './integration/_modules.mjs';
 import {constants} from './lib/_module.mjs';
 import {dialogUtils, queryUtils} from './utilities/_module.mjs';
@@ -104,6 +104,7 @@ export function readyHooks() {
         Hooks.on(constants.combatHookNames.updateCombatant, events.combatEvents.updateCombatant);
         Hooks.once(constants.auraHookNames.catReady, events.auraEvents.catReady);
         Hooks.once(constants.auraHookNames.catReady, troubleshooter.startup);
+        Hooks.once(constants.auraHookNames.catReady, updates.startup);
         Hooks.on(constants.auraHookNames.canvasReady, events.auraEvents.canvasReady);
         ['createRegion', 'updateRegion', 'deleteRegion'].forEach(hook => Hooks.on(hook, antimagic.regionChanged));
         ['createRegionBehavior', 'updateRegionBehavior', 'deleteRegionBehavior'].forEach(hook => Hooks.on(hook, antimagic.behaviorChanged));
@@ -151,6 +152,7 @@ export function initHooks() {
     Hooks.on(constants.miscHookNames.renderChatMessageHTML, customMacros.renderWarningCard);
     Hooks.on(constants.miscHookNames.renderChatMessageHTML, troubleshooter.onRenderChatMessage);
     Hooks.on(constants.miscHookNames.renderChatMessageHTML, welcome.onRenderChatMessage);
+    Hooks.on(constants.miscHookNames.renderSettingsConfig, credits.renderSettingsConfig);
     // Integration
     Hooks.on(constants.miscHookNames.daeModifySpecials, dae.modifySpecials);
     Hooks.once(constants.miscHookNames.tidyReady, tidy5e.headerControls);

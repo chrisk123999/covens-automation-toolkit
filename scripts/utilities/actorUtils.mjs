@@ -221,13 +221,13 @@ function hasSpellSlots(actor, atLeast = 0) {
  * Get the actor's size, as a numeric rank by default or as the size key.
  * @param {foundry.documents.Actor} actor  Actor to read from.
  * @param {boolean} [returnString]         Return the size key, such as `med`, instead of the rank.
- * @returns {string|number}
+ * @returns {string|number|undefined}
  * @example
  * if (actorUtils.getSize(target.actor) > actorUtils.getSize(actor) + 1) return;
  */
 function getSize(actor, returnString) {
     const traits = actor.system.traits;
-    return returnString ? traits.size : traits.sizeNumeric;
+    return returnString ? traits?.size : traits?.sizeNumeric;
 }
 /**
  * Get one of the actor's movement speeds in feet, converted from the actor's movement units.

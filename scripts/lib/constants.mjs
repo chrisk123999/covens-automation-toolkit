@@ -476,6 +476,7 @@ const miscHookNames = {
     renderCombatTracker: 'renderCombatTracker',
     macroautocomplete: 'macro-autocomplete.ready',
     renderChatMessageHTML: 'renderChatMessageHTML',
+    renderSettingsConfig: 'renderSettingsConfig',
     preCreateChatMessage: 'preCreateChatMessage',
     aaWorkflowStart: 'AutomatedAnimations-WorkflowStart',
     preUseActivity: 'dnd5e.preUseActivity'

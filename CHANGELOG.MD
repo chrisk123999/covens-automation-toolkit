@@ -2,6 +2,16 @@
 ## Update Notes:
 - The troubleshooter checks that midi-qol warns or blocks when an Incapacitated actor acts.
 - An effect with `flags.cat.follow.mode` set to `ride` makes its owner's token ride on the leader.
+- New Check for Updates setting. Once a day, the GM gets a chat card with release notes when CAT or a module built on it has a new release. The troubleshooter lists available updates.
+- New Outdated Automations Card setting. When the world loads, the GM gets a chat card counting outdated automations, with a Mass Apply button.
+- The troubleshooter flags enabled compendium settings whose compendium no longer exists.
+- The settings window and welcome cards list each CAT module's authors, with their Ko-fi and Patreon links.
+- New Summons settings: Update Companion Initiative and Group Summons With Owner.
+- New Disable Blinded and Invisible Visuals interface setting.
+## Bug Fixes:
+- Moving a group actor's token no longer throws an error.
+## API Update Notes:
+- Modules can set `flags.cat.kofi` and `flags.cat.patreon` on their manifest authors to show support links.
 
 # 0.1.12 Release:
 ## Update Notes:

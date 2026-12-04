@@ -1,6 +1,6 @@
 import {effects, regions} from '../handlers/_module.mjs';
 import {Auras, constants, Events} from '../lib/_module.mjs';
-import {actorUtils, genericUtils, queryUtils, summonUtils} from '../utilities/_module.mjs';
+import {actorUtils, documentUtils, genericUtils, queryUtils, summonUtils} from '../utilities/_module.mjs';
 function getCombatData(combat, combatant, round, turn) {
     return {inCombat: true, currentRound: round, currentTurn: turn, currentCombatantId: combatant.id, combatId: combat.id};
 }
@@ -130,6 +130,19 @@ async function updateCombatant(combatant, updates, context, userId) {
     if (!('initiative' in updates)) return;
     if (!combatant.actor) return;
     await constants.summons.ownerInitiative(combatant.actor);
+    if (game.settings.get('cat', 'updateCompanionInitiative')) await companionInitiative(combatant);
+}
+async function companionInitiative(combatant) {
+    if (combatant.actor.type !== 'character') return;
+    const owners = game.users.filter(user => !user.isGM && combatant.actor.testUserPermission(user, 'OWNER'));
+    if (!owners.length) return;
+    const isCompanion = other => {
+        if (other.initiative !== null || !other.actor || other.actor.type === 'character') return false;
+        if (summonUtils.getSummonData(other.actor)) return false;
+        return owners.some(user => other.actor.testUserPermission(user, 'OWNER'));
+    };
+    const updates = combatant.combat.combatants.filter(isCompanion).map(other => ({_id: other.id, initiative: combatant.initiative - 0.01}));
+    if (updates.length) await documentUtils.updateEmbeddedDocuments(combatant.combat, 'Combatant', updates);
 }
 export default {
     turnEnd,

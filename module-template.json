@@ -10,6 +10,14 @@
         "maximum":"14"
     },
     "url":"https://github.com/chrisk123999/covens-automation-toolkit",
+    "authors":[
+        {"name":"Chris","url":"https://github.com/chrisk123999","discord":"chrisk123999","flags":{"cat":{"kofi":"https://ko-fi.com/chrisk123999","patreon":"https://www.patreon.com/cw/automatedcraftedcreations"}}},
+        {"name":"Autumn","url":"https://github.com/Autumn225","discord":"autumn225","flags":{"cat":{"kofi":"https://ko-fi.com/autumn225"}}},
+        {"name":"Bacon","url":"https://github.com/bacon-nugget","discord":"bacon-nugget"},
+        {"name":"Michael","url":"https://github.com/roth-michael","discord":"hi25114","flags":{"cat":{"kofi":"https://ko-fi.com/hi25114"}}},
+        {"name":"SagaTympana","url":"https://github.com/SagaTympana","discord":"sagatympana"},
+        {"name":"Tyler","url":"https://github.com/Sayshal","discord":"sayshal","flags":{"cat":{"kofi":"https://ko-fi.com/sayshal","patreon":"https://www.patreon.com/3deathsaves"}}}
+    ],
     "esmodules":[
         "dist/main.js"
     ],

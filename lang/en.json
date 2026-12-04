@@ -1176,6 +1176,18 @@
                 "Name": "Hide Token Names",
                 "Hint": "When enabled, various dialogs will not show enemy token names."
             },
+            "DisableSpecialEffects": {
+                "Name": "Disable Blinded and Invisible Visuals",
+                "Hint": "When enabled, the blinded and invisible conditions no longer change vision or token visibility on the canvas."
+            },
+            "UpdateCompanionInitiative": {
+                "Name": "Update Companion Initiative",
+                "Hint": "When a player character rolls initiative, creatures in the combat owned by the same player that have no initiative yet act right after it."
+            },
+            "GroupSummonsWithOwner": {
+                "Name": "Group Summons With Owner",
+                "Hint": "Summons that share their owner's initiative are grouped with the owner in the combat tracker."
+            },
             "HideActivitiesOnActorSheet": {
                 "Name": "Hide Hidden Activities on Actor Sheets",
                 "Hint": "When enabled, activities marked as hidden in the CatKit are removed from actor sheets. Item sheets always show them."
@@ -1316,6 +1328,14 @@
             "ThirdPartyReactions": {
                 "Name": "Third-Party Reactions",
                 "Hint": "Prompt creatures to use reactions and bonuses on behalf of other creatures, such as Protection and Interception. When off, those prompts are skipped."
+            },
+            "CheckForUpdates": {
+                "Name": "Check for Updates",
+                "Hint": "Once a day, check GitHub for new releases of CAT and the modules that use it. The GM gets a chat card with the release notes when an update is available."
+            },
+            "OutdatedAutomationsCard": {
+                "Name": "Outdated Automations Card",
+                "Hint": "When the world loads, whisper the GM a chat card if world actors or items have outdated automations. The troubleshooter always lists them."
             }
         },
         "DAE": {
@@ -1548,7 +1568,9 @@
                 "Scene": "Scene",
                 "Game": "Game",
                 "Errors": "Errors",
-                "Versions": "Module Versions"
+                "Versions": "Module Versions",
+                "Updates": "Module Updates",
+                "MissingCompendiums": "Missing Compendiums"
             },
             "Status": {
                 "pass": "Pass",
@@ -1590,7 +1612,9 @@
                 "settings": "Some settings CAT relies on are not set as expected:",
                 "modules": "Some active modules are defunct or conflict with CAT:",
                 "fix": "Fix",
-                "open": "Troubleshooter"
+                "open": "Troubleshooter",
+                "automations": "Some world actors and items have outdated automations:",
+                "massApply": "Mass Apply"
             },
             "Export": {
                 "Title": "Export Data",
@@ -1635,7 +1659,8 @@
                 },
                 "Permissions": {
                     "Users": "Allowed: {allowed}; Denied: {denied}"
-                }
+                },
+                "NotSet": "Not set"
             }
         },
         "Summon": {
@@ -2168,6 +2193,17 @@
                     "Hint": "Loops on the token while the effect lasts."
                 }
             }
+        },
+        "Updates": {
+            "Title": "Coven's Automation Toolkit",
+            "Content": "New releases are available:",
+            "Available": "{current} → {version}",
+            "Notes": "Release Notes"
+        },
+        "Credits": {
+            "Title": "Credits",
+            "Kofi": "Ko-fi",
+            "Patreon": "Patreon"
         }
     }
 }

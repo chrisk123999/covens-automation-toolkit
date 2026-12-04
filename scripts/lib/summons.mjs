@@ -22,6 +22,7 @@ export class SummonsManager {
         const existingSummons = game.actors.filter(actor => actor.flags.cat?.summon);
         const resolvedSummons = (await Promise.all(existingSummons.map(actor => this.#resolve(actor)))).filter(Boolean);
         resolvedSummons.forEach(summon => this.#summons.set(summon.actor.id, summon));
+        if (game.settings.get('cat', 'groupSummonsWithOwner')) ui.combat.render();
     }
     async register(actor) {
         if (!actor.flags.cat?.summon || this.#summons.has(actor.id)) return;

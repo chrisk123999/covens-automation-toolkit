@@ -1,0 +1,20 @@
+<fieldset class="cat-credits">
+    <legend>{{localize "CAT.Credits.Title"}}</legend>
+    <ul>
+        {{#each authors}}
+            <li>
+                {{#if url}}<a href="{{url}}" target="_blank"
+                        rel="noopener">{{name}}</a>{{else}}<span>{{name}}</span>{{/if}}
+                {{#if links.length}}
+                    <span class="cat-credits-links">
+                        {{#each links}}
+                            <a class="cat-credits-link" href="{{url}}" target="_blank" rel="noopener"
+                                data-tooltip="{{localize label}}" aria-label="{{localize label}}"><i class="{{icon}}"
+                                    inert></i></a>
+                        {{/each}}
+                    </span>
+                {{/if}}
+            </li>
+        {{/each}}
+    </ul>
+</fieldset>

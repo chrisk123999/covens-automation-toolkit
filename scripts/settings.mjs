@@ -103,6 +103,12 @@ const settings = {
         default: false,
         menu: 'interface'
     },
+    disableSpecialEffects: {
+        type: Boolean,
+        default: false,
+        menu: 'interface',
+        requiresReload: true
+    },
     dialogPosition: {
         type: String,
         default: 'center',
@@ -465,6 +471,32 @@ const settings = {
         choices: permissionChoices,
         menu: 'permissions'
     },
+    checkForUpdates: {
+        type: Boolean,
+        default: true,
+        menu: 'general'
+    },
+    updateCache: {
+        type: Object,
+        default: {},
+        scope: 'client'
+    },
+    outdatedAutomationsCard: {
+        type: Boolean,
+        default: true,
+        menu: 'general'
+    },
+    updateCompanionInitiative: {
+        type: Boolean,
+        default: false,
+        menu: 'summons'
+    },
+    groupSummonsWithOwner: {
+        type: Boolean,
+        default: false,
+        menu: 'summons',
+        requiresReload: true
+    },
     hideTroubleshooterWarnings: {
         type: Boolean,
         default: false,
@@ -506,8 +538,7 @@ const menus = {
         icon: 'fas fa-display'
     },
     manualRolls: {
-        icon: 'fas fa-calculator',
-        restricted: false
+        icon: 'fas fa-calculator'
     },
     mechanics: {
         icon: 'fas fa-dice'
