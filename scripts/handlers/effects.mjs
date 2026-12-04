@@ -291,9 +291,15 @@ async function rehideActivities(effect) {
     if (!originActivity) return;
     await itemUtils.rehideActivities(originActivity.item, identifiers, {favorite: !!effect.flags.cat?.favoriteActivities});
 }
+function rides(rider, mount) {
+    return !!rider.actor && actorUtils.getEffects(rider.actor).some(effect => effect.flags.cat?.follow?.mode === 'ride' && effect.flags.cat.follow.leader === mount.document.uuid);
+}
+function ridingPartners(gridSpace, token, options, found) {
+    for (const other of found) if (rides(other, token) || rides(token, other)) found.delete(other);
+}
 function difficultTerrain(gridSpace, token, options, found) {
-    if (!token.actor?.flags.cat?.ignoreDifficultTerrain?.tokens) return;
-    found.clear();
+    if (token.actor?.flags.cat?.ignoreDifficultTerrain?.tokens) found.clear();
+    else ridingPartners(gridSpace, token, options, found);
 }
 export default {
     addConditions,
@@ -316,5 +322,6 @@ export default {
     playAnimation,
     unhideActivities,
     rehideActivities,
-    difficultTerrain
+    difficultTerrain,
+    ridingPartners
 };

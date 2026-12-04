@@ -148,7 +148,8 @@ const movementPasses = {
     tokenDeleted: 'tokenDeleted'
 };
 const movementHookNames = {
-    moveToken: 'moveToken'
+    moveToken: 'moveToken',
+    preMoveToken: 'preMoveToken'
 };
 const effectHookNames = {
     createActiveEffect: 'createActiveEffect',

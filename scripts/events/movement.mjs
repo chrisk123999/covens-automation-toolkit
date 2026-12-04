@@ -27,18 +27,35 @@ function trailWaypoints(token, follower, movement) {
     const path = samples.slice(0, index).filter(sample => sample.vertex).map(sample => follower.getSnappedPosition(toCorner(sample)));
     return [...path, target].map(point => ({x: point.x, y: point.y, elevation: point.elevation ?? target.elevation ?? follower.elevation, action: 'catForce'}));
 }
-async function moveFollowers(token, movement, action) {
+function rideWaypoints(follower, origin, waypoints, action) {
+    const offset = {x: follower.x - origin.x, y: follower.y - origin.y, elevation: follower.elevation - origin.elevation};
+    return waypoints.filter(point => !point.intermediate).map(point => ({x: point.x + offset.x, y: point.y + offset.y, elevation: point.elevation + offset.elevation, action, explicit: point.explicit, checkpoint: point.checkpoint}));
+}
+function getRiders(token) {
+    return token.parent.tokens.filter(other => other !== token && other.actor && actorUtils.getEffects(other.actor).some(effect => effect.flags.cat?.follow?.mode === 'ride' && effect.flags.cat.follow.leader === token.uuid));
+}
+function rideTogether(token, movement, riders, action, teleport) {
+    const path = [...movement.passed.waypoints, ...movement.pending.waypoints];
+    const pick = ({x, y, elevation, width, height, depth, shape, level, action, snapped, explicit, checkpoint}) => ({x, y, elevation, width, height, depth, shape, level, action, snapped, explicit, checkpoint});
+    const {method, autoRotate, showRuler, constrainOptions, terrainOptions, measureOptions} = movement;
+    const instructions = {[token.id]: {waypoints: path.filter(point => !point.intermediate).map(pick), method, autoRotate, showRuler, constrainOptions, terrainOptions, measureOptions}};
+    for (const rider of riders) instructions[rider.id] = {waypoints: rideWaypoints(rider, movement.origin, path, teleport ? action : 'catForce'), autoRotate, showRuler: false, constrainOptions: {ignoreTokens: true, ignoreWalls: true, ignoreCost: true}};
+    token.parent.moveTokens(instructions, {cat: {movement: {riders: riders.map(rider => rider.id)}}});
+}
+async function moveFollowers(token, movement, action, {teleport} = {}) {
     const dx = movement.destination.x - movement.origin.x;
     const dy = movement.destination.y - movement.origin.y;
     const dz = movement.destination.elevation - movement.origin.elevation;
     if (!dx && !dy && !dz) return;
     const forced = action === 'catForce';
     const dragged = new Set((token.actor ? actorUtils.getEffects(token.actor) : []).map(effect => movementHandler.getDragged(effect, token)).filter(Boolean));
-    const follows = (effect, other) => effect.flags.cat?.follow?.leader === token.uuid && (!effect.flags.cat.grapple || (!forced && dragged.has(other)));
+    const follows = (effect, other) => effect.flags.cat?.follow?.leader === token.uuid && (effect.flags.cat.follow.mode === 'ride' || (!teleport && (!effect.flags.cat.grapple || (!forced && dragged.has(other)))));
+    const rides = other => actorUtils.getEffects(other.actor).some(effect => effect.flags.cat?.follow?.leader === token.uuid && effect.flags.cat.follow.mode === 'ride');
     const followers = token.parent.tokens.filter(other => other !== token && other.actor && actorUtils.getEffects(other.actor).some(effect => follows(effect, other)));
-    const options = {constrainOptions: {ignoreTokens: true}, cat: {movement: {follow: true}}};
     await Promise.all(followers.map(follower => {
-        const waypoints = trailWaypoints(token, follower, movement);
+        const riding = rides(follower);
+        const options = {constrainOptions: {ignoreTokens: true, ignoreWalls: riding}, cat: {movement: {follow: true}}};
+        const waypoints = riding ? rideWaypoints(follower, movement.origin, movement.passed.waypoints, teleport ? action : 'catForce') : trailWaypoints(token, follower, movement);
         if (queryUtils.hasPermission(follower, game.user.id)) return follower.move(waypoints, options);
         return queryUtils.query('moveToken', queryUtils.gmUser(), {uuid: follower.uuid, waypoints, options});
     }));
@@ -72,16 +89,16 @@ async function moveToken(token, movement, options, user) {
     const isFinalMovement = !movement.pending.waypoints.length;
     if (!movement.origin) return;
     const ignore = genericUtils.getProperty(options, 'cat.movement.ignore');
-    const followed = genericUtils.getProperty(options, 'cat.movement.follow');
+    const followed = genericUtils.getProperty(options, 'cat.movement.follow') || !!options.cat?.movement?.riders?.includes(token.id);
+    const eventOptions = followed ? genericUtils.mergeObject(options, {cat: {movement: {follow: true}}}, {inplace: false}) : options;
     let skipMove = false;
     let previousRegions = token.parent.regions.filter(region => token.testInsideRegion(region, movement.origin));
+    const action = movement.passed.waypoints.at(-1).action;
+    const teleport = CONFIG.Token.movement.actions[action]?.teleport;
     await movementPromise;
     if (!ignore) {
-        const action = movement.passed.waypoints.at(-1).action;
-        const teleport = CONFIG.Token.movement.actions[action]?.teleport;
-        if (!teleport && !followed) await moveFollowers(token, movement, action);
         if (!skipMove) {
-            await new Events.MovementEvent(token, constants.movementPasses.moved, {action, options, origin: movement.origin, teleport}).run();
+            await new Events.MovementEvent(token, constants.movementPasses.moved, {action, options: eventOptions, origin: movement.origin, teleport}).run();
         }
         const currentRegions = Array.from(token.regions);
         const leavingRegions = previousRegions.filter(i => !currentRegions.includes(i));
@@ -111,6 +128,32 @@ async function moveToken(token, movement, options, user) {
     }
     if (!followed && movement.passed.waypoints.at(-1)?.action !== 'fall') await effects.specialDurationMove(token.actor);
 }
+function preMoveToken(token, movement, options) {
+    const cat = options.cat?.movement;
+    if (cat?.follow || cat?.ignore || cat?.riders || !token.actor) return;
+    const action = movement.passed.waypoints.at(-1)?.action;
+    const teleport = CONFIG.Token.movement.actions[action]?.teleport;
+    const ride = action !== 'catForce' && !teleport && actorUtils.getEffects(token.actor).find(effect => effect.flags.cat?.follow?.mode === 'ride');
+    const mount = ride && fromUuidSync(ride.flags.cat.follow.leader, {strict: false});
+    if (!mount || mount.parent !== token.parent) {
+        const riders = getRiders(token);
+        if (riders.length && riders.every(rider => rider.canUserModify(game.user, 'update'))) {
+            rideTogether(token, movement, riders, action, teleport);
+            return false;
+        }
+        moveFollowers(token, movement, action, {teleport});
+        return;
+    }
+    if (!mount.object?.controlled) {
+        const offset = {x: mount.x - movement.origin.x, y: mount.y - movement.origin.y, elevation: mount.elevation - movement.origin.elevation};
+        const waypoints = [...movement.passed.waypoints, ...movement.pending.waypoints].filter(point => !point.intermediate).map(point => ({...mount.getSnappedPosition({x: point.x + offset.x, y: point.y + offset.y}), elevation: point.elevation + offset.elevation, action: point.action}));
+        const moveOptions = {method: movement.method, autoRotate: movement.autoRotate, showRuler: movement.showRuler};
+        if (queryUtils.hasPermission(mount, game.user.id)) mount.move(waypoints, moveOptions);
+        else queryUtils.query('moveToken', queryUtils.gmUser(), {uuid: mount.uuid, waypoints, options: moveOptions});
+    }
+    return false;
+}
 export default {
-    moveToken
+    moveToken,
+    preMoveToken
 };

@@ -41,7 +41,8 @@ const TROUBLESHOOTER = {
             'ConfigSettings.autoApplyDamage': {fix: 'yesCard'},
             'ConfigSettings.addChatDamageButtons': {fix: 'none'},
             'ConfigSettings.savesBeforeDamage': {fix: false},
-            'ConfigSettings.optionalRules.conditionRules': {fix: true, also: {optionalRulesEnabled: true}, label: 'midi-qol.ConditionRules.Name', skip: () => game.modules.get('automated-conditions-5e')?.active}
+            'ConfigSettings.optionalRules.conditionRules': {fix: true, also: {optionalRulesEnabled: true}, label: 'midi-qol.ConditionRules.Name', skip: () => game.modules.get('automated-conditions-5e')?.active},
+            'ConfigSettings.optionalRules.incapacitated': {expected: value => value !== 'nothing', fix: 'warn', also: {optionalRulesEnabled: true}, label: 'midi-qol.Incapacitated.Name'}
         },
         'core': {
             'permissions.QUERY_USER': {expected: roles => roles?.includes(CONST.USER_ROLES.PLAYER), fix: Object.values(CONST.USER_ROLES).filter(Boolean), label: CONST.USER_PERMISSIONS.QUERY_USER.label},

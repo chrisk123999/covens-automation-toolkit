@@ -1,3 +1,8 @@
+# 0.1.13 Release:
+## Update Notes:
+- The troubleshooter checks that midi-qol warns or blocks when an Incapacitated actor acts.
+- An effect with `flags.cat.follow.mode` set to `ride` makes its owner's token ride on the leader.
+
 # 0.1.12 Release:
 ## Update Notes:
 - New `animationUtils.pickFile` returns the first Sequencer database path that exists.
