@@ -48,10 +48,10 @@ async function buildEvaluate(wrapped, rolls = [], config = {}, message = {}) {
 }
 function patch(enabled) {
     if (enabled) {
-        Logging.addEntry('DEBUG', 'Patching: dnd5e.dice.BasicRoll.buildEvaluate', {force: true});
+        Logging.addEntry(Logging.DEBUG, 'Patching: dnd5e.dice.BasicRoll.buildEvaluate', {force: true});
         libWrapper.register('cat', 'dnd5e.dice.BasicRoll.buildEvaluate', buildEvaluate, 'MIXED');
     } else {
-        Logging.addEntry('DEBUG', 'Unpatching: dnd5e.dice.BasicRoll.buildEvaluate');
+        Logging.addEntry(Logging.DEBUG, 'Unpatching: dnd5e.dice.BasicRoll.buildEvaluate');
         libWrapper.unregister('cat', 'dnd5e.dice.BasicRoll.buildEvaluate');
     }
 }

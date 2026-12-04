@@ -151,6 +151,11 @@ const settings = {
         default: true,
         menu: 'mechanics'
     },
+    grappleDrag: {
+        type: Boolean,
+        default: true,
+        menu: 'mechanics'
+    },
     animationPriority: {
         type: String,
         default: 'cat',

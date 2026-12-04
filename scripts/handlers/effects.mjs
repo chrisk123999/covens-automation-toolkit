@@ -43,7 +43,7 @@ function applyActiveEffect(actor, change, current, delta, changes) {
         const newValue = existing ? String(existing) + ', ' + String(change.value) : String(change.value);
         genericUtils.setProperty(actor, change.key, newValue);
         changes[change.key] = newValue;
-        return true; 
+        return true;
     } else if (change.key === 'flags.cat.ignoreDifficultTerrain.tokens') {
         const existing = genericUtils.getProperty(actor, change.key);
         const val = String(change.value).trim().toLowerCase();
@@ -77,7 +77,7 @@ function activityDC(effect) {
     if (!changes.some(change => change.key === 'flags.midi-qol.OverTime' && change.value.includes('$activity.dc'))) return;
     const activity = effectUtils.getOriginActivitySync(effect);
     const dc = activity?.save?.dc?.value ?? activity?.item?.system.activities?.find(i => i.save?.dc?.value)?.save.dc.value ?? activity?.actor?.system.abilities[activity.spellcastingAbility]?.dc;
-    if (!dc) return Logging.addEntry('WARNING', 'No save DC found for $activity.dc on effect ' + effect.name + ' (origin: ' + effect.origin + ')');
+    if (!dc) return Logging.addEntry(Logging.WARNING, 'No save DC found for $activity.dc on effect ' + effect.name + ' (origin: ' + effect.origin + ')');
     effect.updateSource({'system.changes': changes.map(change => change.key === 'flags.midi-qol.OverTime' ? {...change, value: change.value.replaceAll('$activity.dc', dc)} : change)});
 }
 function animationSource(effect) {
@@ -99,7 +99,8 @@ async function playAnimation(effect, phase) {
     const config = constants.animations.getEffectAnimationConfigs(effect, phase);
     animationUtils.clearUnavailableSounds(config);
     if (phase === 'create' && animation.macros.create && !animation.macros.play && !animation.ownSound) animationUtils.playSound(config.sound, {volume: config.soundVolume});
-    await animation.macros[phase]?.(effect, token, config, animationSource(effect));
+    const macros = animation.getMacros(config);
+    await macros[phase]?.(effect, token, config, animationSource(effect));
 }
 const damagedBy = (relation) => ({workflow, target, ditem}) => ditem?.totalDamage > 0 && (!relation || (workflow.token.document.disposition === target.disposition) === (relation === 'ally'));
 const attackedBy = (source, outcome) => async ({workflow, target, origin}) => {
@@ -140,6 +141,7 @@ const stageSides = Object.values(specialDurationTriggers).reduce((sides, {stage,
     else sides[stage].add(side);
     return sides;
 }, {});
+const expiry = () => ({options: {'expiry-reason': 'cat:specialDuration'}});
 async function expireBySpecialDuration(actor, side, stage, context) {
     await Promise.all(actorUtils.getEffects(actor, {includeItemEffects: true}).map(async effect => {
         const keys = effect.flags.cat?.specialDuration;
@@ -150,7 +152,7 @@ async function expireBySpecialDuration(actor, side, stage, context) {
             const [base, suffix] = key.split(':');
             const trigger = specialDurationTriggers[base];
             if (trigger?.stage !== stage || (trigger.side !== side && trigger.side !== 'both')) continue;
-            if (await trigger.test({...context, effect, origin, suffix})) return await documentUtils.deleteDocument(effect);
+            if (await trigger.test({...context, effect, origin, suffix})) return await documentUtils.deleteDocument(effect, expiry());
         }
     }));
 }
@@ -168,14 +170,14 @@ async function specialDurationConditions(effect) {
     await Promise.all(actorUtils.getEffects(effect.parent, {includeItemEffects: true}).filter(i => i.id != effect.id).map(async eff => {
         const specialDurations = eff.flags.cat?.specialDuration;
         if (!specialDurations?.length) return;
-        if (effect.statuses.some(k => specialDurations.includes(k))) await documentUtils.deleteDocument(eff);
+        if (effect.statuses.some(k => specialDurations.includes(k))) await documentUtils.deleteDocument(eff, expiry());
     }));
 }
 async function specialDurationRemovedConditions(effect) {
     await Promise.all(actorUtils.getEffects(effect.parent).filter(i => i.id != effect.id).map(async eff => {
         const specialDurations = eff.flags.cat?.specialDuration;
         if (!specialDurations?.length) return;
-        if (effect.statuses.some(k => specialDurations.includes(k + 'Removed'))) await documentUtils.deleteDocument(eff);
+        if (effect.statuses.some(k => specialDurations.includes(k + 'Removed'))) await documentUtils.deleteDocument(eff, expiry());
     }));
 }
 async function specialDurationEquipment(item, {removed} = {}) {
@@ -186,7 +188,7 @@ async function specialDurationEquipment(item, {removed} = {}) {
         if (!specialDurations) return;
         specialDurations = specialDurations.filter(j => equipmentTypes.includes(j));
         if (!specialDurations.length) return;
-        if (specialDurations.includes(item.system.type?.value)) await documentUtils.deleteDocument(effect);
+        if (specialDurations.includes(item.system.type?.value)) await documentUtils.deleteDocument(effect, expiry());
     }));
 }
 async function refreshDisableConditions(actor, {token} = {}) {
@@ -196,9 +198,9 @@ async function refreshDisableConditions(actor, {token} = {}) {
     for (const effect of actorUtils.getEffects(actor, {includeItemEffects: true})) {
         const conditions = effect.flags.cat?.disableCondition;
         if (!conditions?.length) continue;
-        const shouldDisable = conditions.some(condition => 
+        const shouldDisable = conditions.some(condition =>
             (condition.startsWith('!') && !actor.statuses.has(condition.slice(1))) ||
-            actor.statuses.has(condition) || 
+            actor.statuses.has(condition) ||
             equippedTypes.has(condition) ||
             (condition === 'combatTurn' && !isCombatTurn(actor, token))
         );
@@ -227,7 +229,7 @@ async function specialDurationHitPoints(actor, updates) {
     await Promise.all(actorUtils.getEffects(actor, {includeItemEffects: true}).map(async effect => {
         const specialDurations = effect.flags.cat?.specialDuration;
         if (!specialDurations) return;
-        if (specialDurations.some(i => validTypes.includes(i))) await documentUtils.deleteDocument(effect);
+        if (specialDurations.some(i => validTypes.includes(i))) await documentUtils.deleteDocument(effect, expiry());
     }));
 }
 async function specialDurationToolCheck(actor, roll, toolId) {
@@ -240,18 +242,18 @@ async function specialDurationToolCheck(actor, roll, toolId) {
             if (target > roll.total && specialDurations.includes(toolId + 'Fail')) remove = true;
             if (target <= roll.total && specialDurations.includes(toolId + 'Succeed')) remove = true;
         }
-        if (remove) await documentUtils.deleteDocument(effect);
+        if (remove) await documentUtils.deleteDocument(effect, expiry());
     }));
 }
 async function specialDurationTurn(token, pass, {round, turn} = {}) {
     const effects = actorUtils.getEffects(token.actor, {includeItemEffects: true}).filter(i => i.flags.cat?.specialDuration?.includes(pass) && !(i.start?.round === round && i.start?.turn === turn));
     if (!effects.length) return;
-    await documentUtils.deleteEmbeddedDocuments(token.actor, 'ActiveEffect', effects.map(i => i.id));
+    await documentUtils.deleteEmbeddedDocuments(token.actor, 'ActiveEffect', effects.map(i => i.id), expiry());
 }
 async function specialDurationMove(actor) {
     const effects = actorUtils.getEffects(actor, {includeItemEffects: true}).filter(i => i.flags.cat?.specialDuration?.includes('moveFinished'));
     if (!effects.length) return;
-    await documentUtils.deleteEmbeddedDocuments(actor, 'ActiveEffect', effects.map(i => i.id));
+    await documentUtils.deleteEmbeddedDocuments(actor, 'ActiveEffect', effects.map(i => i.id), expiry());
 }
 async function specialDurationZeroSpeed(actor) {
     const effects = actorUtils.getEffects(actor, {includeItemEffects: true}).filter(i => i.flags.cat?.specialDuration?.includes('zeroSpeed'));
@@ -259,7 +261,7 @@ async function specialDurationZeroSpeed(actor) {
     const types = ['burrow', 'climb', 'fly', 'swim', 'walk'];
     const allZero = types.every(t => actor.system.attributes.movement.speeds[t] === 0);
     if (!allZero) return;
-    await documentUtils.deleteEmbeddedDocuments(actor, 'ActiveEffect', effects.map(i => i.id));
+    await documentUtils.deleteEmbeddedDocuments(actor, 'ActiveEffect', effects.map(i => i.id), expiry());
 }
 async function specialDurationGrappleEnded(effect) {
     if (!['grappleSource', 'grappleTarget'].includes(documentUtils.getIdentifier(effect))) return;
@@ -273,7 +275,7 @@ async function specialDurationGrappleEnded(effect) {
         ...actorEffects.filter(eff => eff.origin?.startsWith(other.uuid + '.') || sharedOrigin(eff, otherEffects)),
         ...otherEffects.filter(eff => eff.origin?.startsWith(actor.uuid + '.') || sharedOrigin(eff, actorEffects))
     ];
-    await Promise.all(ended.map(eff => documentUtils.deleteDocument(eff)));
+    await Promise.all(ended.map(eff => documentUtils.deleteDocument(eff, expiry())));
 }
 async function unhideActivities(effect) {
     const identifiers = effect.flags.cat?.unhideActivities;

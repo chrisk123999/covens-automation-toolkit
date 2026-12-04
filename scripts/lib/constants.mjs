@@ -89,6 +89,8 @@ const workflowHookNames = {
     preambleComplete: 'midi-qol.premades.postPreambleComplete',
     preAttackRollConfig: 'midi-qol.premades.preAttackRollConfig',
     preRollAttack: 'dnd5e.preRollAttackV2',
+    postBuildAttack: 'dnd5e.postBuildAttackRollConfig',
+    postBuildDamage: 'dnd5e.postBuildDamageRollConfig',
     postAttackRoll: 'midi-qol.premades.postWaitForAttackRoll',
     checkHitTarget: 'midi-qol.premades.checkHitTarget',
     hitsChecked: 'midi-qol.hitsChecked',
@@ -139,7 +141,11 @@ const movementPasses = {
     /** Before a displacement moves the token. Return true to cancel it. */
     displace: 'displace',
     /** Before a push or pull. Return feet to add to the distance, or 0 to cancel the move. */
-    slide: 'slide'
+    slide: 'slide',
+    /** After a token is created. */
+    tokenCreated: 'tokenCreated',
+    /** After a token is deleted. The deleted token is `token`; it is no longer in the scene. */
+    tokenDeleted: 'tokenDeleted'
 };
 const movementHookNames = {
     moveToken: 'moveToken'
@@ -451,7 +457,9 @@ const summonPasses = {
 };
 const tokenHookNames = {
     preDeleteToken: 'preDeleteToken',
-    preCreateToken: 'preCreateToken'
+    preCreateToken: 'preCreateToken',
+    createToken: 'createToken',
+    deleteToken: 'deleteToken'
 };
 const miscHookNames = {
     itemUseActivitySelect: 'midi-qol.itemUseActivitySelect',

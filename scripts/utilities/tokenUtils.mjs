@@ -4,7 +4,7 @@
  */
 import {grapple as grappleHandler} from '../handlers/_module.mjs';
 import {constants, Events} from '../lib/_module.mjs';
-import {actorUtils, crosshairUtils, dialogUtils, distanceUtils, queryUtils} from './_module.mjs';
+import {actorUtils, crosshairUtils, dialogUtils, distanceUtils, genericUtils, queryUtils, regionUtils} from './_module.mjs';
 /**
  * Movement action for drag ruler. 'catForce' does not consume movement.
  * @typedef {'blink'|'burrow'|'catForce'|'climb'|'crawl'|'displace'|'fly'|'jump'|'swim'|'walk'} MovementAction
@@ -462,14 +462,24 @@ async function aimDestinationAs(userId, token, options) {
  * @param {Point[]} [options.allowedPoints]                        Only allow these token centers when aiming.
  * @param {foundry.documents.TokenDocument} [options.sightToken]   Token whose sight decides which spaces are visible.
  *                                                                 Defaults to `token`.
+ * @param {'fail'|'reaim'|false} [options.antimagic]              Blocks a token in an area of antimagic. A destination
+ *                                                                 inside one fails, or reopens the crosshair with
+ *                                                                 `reaim`. False ignores antimagic. Defaults to `fail`.
  * @returns {Promise<undefined>}
  * @example
  * await tokenUtils.teleportToken(workflow.token.document, {range: 30, requireSight: false, ignoreWalls: true});
  */
-async function teleportToken(token, {destination, centerpoint, animation, options = {}, range = 30, elevation, level, requireSight = true, followers = [], followerRange = 10, userId, ignoreWalls = false, allowedPoints, sightToken} = {}) {
-    if (!destination) {
+async function teleportToken(token, {destination, centerpoint, animation, options = {}, range = 30, elevation, level, requireSight = true, followers = [], followerRange = 10, userId, ignoreWalls = false, allowedPoints, sightToken, antimagic = 'fail'} = {}) {
+    if (antimagic && actorUtils.hasAntimagic(token.actor)) return warnAntimagic(token);
+    const aimed = !destination;
+    if (aimed) {
         const result = await new Events.MovementEvent(token, constants.movementPasses.aimTeleport, {range, animation, teleport: true}).run();
         if (result) return;
+        destination = await aimDestinationAs(userId, token, {range, centerpoint, requireSight, ignoreWalls: true, allowedPoints, sightToken});
+    }
+    while (antimagic && destination && !destination.cancelled && isAntimagicDestination(token, {...destination, elevation: elevation ?? destination.elevation, level: level ?? destination.level})) {
+        warnAntimagic(token);
+        if (antimagic !== 'reaim' || !aimed) return;
         destination = await aimDestinationAs(userId, token, {range, centerpoint, requireSight, ignoreWalls: true, allowedPoints, sightToken});
     }
     if (!destination || destination.cancelled) return;
@@ -508,8 +518,31 @@ async function teleportToken(token, {destination, centerpoint, animation, option
         if (postAnimation) await postAnimation(token, {destination, ...options});
         await new Events.MovementEvent(token, constants.movementPasses.postTeleport, {destination, animation, teleport: true, action: 'displace'}).run();
     };
-    await Promise.all([teleportLeader(), ...placed.map(([follower, destination]) => teleportToken(follower, {animation, options, destination}))]);
-    for (const follower of blocked) await teleportToken(follower, {animation, options, centerpoint: leaderCenter, range: followerRange, requireSight, ignoreWalls, userId, sightToken});
+    await Promise.all([teleportLeader(), ...placed.map(([follower, destination]) => teleportToken(follower, {animation, options, destination, antimagic}))]);
+    for (const follower of blocked) await teleportToken(follower, {animation, options, centerpoint: leaderCenter, range: followerRange, requireSight, ignoreWalls, userId, sightToken, antimagic});
+}
+/**
+ * Warn that a token can't teleport through antimagic.
+ * @param {foundry.documents.TokenDocument} token  Token that can't teleport.
+ */
+function warnAntimagic(token) {
+    genericUtils.notify('CAT.Teleport.Antimagic', {type: 'warn', format: {name: token.name}});
+}
+/**
+ * Whether a destination lies inside an area of antimagic.
+ * @param {foundry.documents.TokenDocument} token  Token being moved.
+ * @param {object} destination                     Destination position.
+ * @param {number} destination.x                   Destination x.
+ * @param {number} destination.y                   Destination y.
+ * @param {number} [destination.elevation]         Destination elevation.
+ * @param {string} [destination.level]             Destination Level id.
+ * @returns {boolean}
+ */
+function isAntimagicDestination(token, {x, y, elevation, level}) {
+    const position = {x, y};
+    if (elevation !== undefined) position.elevation = elevation;
+    if (level !== undefined) position.level = level;
+    return token.parent.regions.some(region => regionUtils.isAntimagic(region) && token.testInsideRegion(region, position));
 }
 /**
  * Force a token to a new position, prompting a destination crosshair through {@link aimDestinationAs} when none is
@@ -570,11 +603,15 @@ async function displaceToken(token, {sourceToken, destination, centerpoint, anim
  *                                                       Defaults to true.
  * @param {Animations['Animation']} [options.animation]  Teleport animation data (see `Animations.Animation`).
  * @param {object} [options.options]                     Passed to the animation's pre and post macros.
+ * @param {boolean} [options.teleport]                   Magical teleport: refused when either token is in an area of
+ *                                                       antimagic. Defaults to false.
  * @returns {Promise<void>}
  * @example
  * await tokenUtils.swapTokens(token, target);
  */
-async function swapTokens(tokenA, tokenB, {animate = true, animation, options = {}} = {}) {
+async function swapTokens(tokenA, tokenB, {animate = true, animation, options = {}, teleport = false} = {}) {
+    const inField = teleport && [tokenA, tokenB].find(token => actorUtils.hasAntimagic(token.actor));
+    if (inField) return warnAntimagic(inField);
     const spaceAt = (token, other) => {
         const center = other.getCenterPoint();
         const size = token.parent.grid.size;
@@ -726,12 +763,14 @@ function canSense(sourceToken, targetToken, senseModes = ['all']) {
  *                                                       Defaults to true.
  * @param {string[]} [options.conditions]                Extra conditions applied to the target with the grapple.
  * @param {number} [options.bonus]                       Added to `sourceToken`'s Athletics total when it sets the DC.
+ * @param {boolean} [options.escapeDisadvantage]         The target's checks to escape this grapple have disadvantage.
+ *                                                       Defaults to false.
  * @returns {Promise<void>}
  * @example
  * await tokenUtils.grapple(workflow.token.document, target, {activity: workflow.activity});
  */
-async function grapple(sourceToken, targetToken, {activity, flatDC, rules, contest = true, checkSize = true, conditions = [], bonus = 0} = {}) {
-    return await grappleHandler.grapple(sourceToken, targetToken, {activity, flatDC, rules, contest, checkSize, conditions, bonus});
+async function grapple(sourceToken, targetToken, {activity, flatDC, rules, contest = true, checkSize = true, conditions = [], bonus = 0, escapeDisadvantage = false} = {}) {
+    return await grappleHandler.grapple(sourceToken, targetToken, {activity, flatDC, rules, contest, checkSize, conditions, bonus, escapeDisadvantage});
 }
 /**
  * Get the tokens on the same scene that a token is grappling, read from its `grappleSource` effects.
@@ -797,6 +836,41 @@ function movementSpent(token, getRemaining = false) {
     return getRemaining ? Math.max(max - spent, 0) : spent;
 }
 /**
+ * Get the straight-line distance at the end of a token's movement history this turn.
+ * @param {foundry.documents.TokenDocument} token             Token to check.
+ * @param {object} [options]
+ * @param {foundry.documents.TokenDocument} [options.toward]  Token the line must point toward, within 45 degrees.
+ * @returns {number}                                          Distance in feet, or `0` if the line doesn't point toward
+ *                                                            `toward`.
+ * @example
+ * if (tokenUtils.getLinearDistanceMoved(token, {toward: targetToken}) < 20) return;
+ */
+function getLinearDistanceMoved(token, {toward} = {}) {
+    const points = token.movementHistory.filter((point, index, history) => !index || point.x !== history[index - 1].x || point.y !== history[index - 1].y);
+    if (points.length < 2) return 0;
+    const end = points.at(-1);
+    const last = points.at(-2);
+    const direction = {x: end.x - last.x, y: end.y - last.y};
+    let start = points.length - 2;
+    let reach = direction.x * direction.x + direction.y * direction.y;
+    while (start > 0) {
+        const vector = {x: end.x - points[start - 1].x, y: end.y - points[start - 1].y};
+        const cross = direction.x * vector.y - direction.y * vector.x;
+        const dot = direction.x * vector.x + direction.y * vector.y;
+        if (Math.abs(cross) > 1 || dot <= reach) break;
+        reach = dot;
+        start--;
+    }
+    if (toward) {
+        const from = token.getCenterPoint(points[start]);
+        const target = toward.getCenterPoint();
+        const aim = {x: target.x - from.x, y: target.y - from.y};
+        const dot = direction.x * aim.x + direction.y * aim.y;
+        if (dot <= Math.SQRT1_2 * Math.hypot(direction.x, direction.y) * Math.hypot(aim.x, aim.y)) return 0;
+    }
+    return distanceUtils.toFeet(token.parent, token.measureMovementPath(points.slice(start))?.distance ?? 0);
+}
+/**
  * Measure the movement cost of a path for a token with core's `measureMovementPath`.
  * @param {foundry.documents.TokenDocument} token  Token that moves.
  * @param {Point[]} waypoints                      Points along the path, in canvas pixels.
@@ -833,6 +907,7 @@ export default {
     getGrappled,
     grappleShoveSizeCheck,
     movementSpent,
+    getLinearDistanceMoved,
     measureMovement,
     isOccupied
 };

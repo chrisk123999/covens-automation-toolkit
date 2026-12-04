@@ -49,6 +49,12 @@
         <p class="hint">{{localize "CAT.MEDKIT.Effect.DisableCondition.Hint"}}</p>
     </fieldset>
 
+    {{#if isGrappleSource}}
+        <fieldset data-section="grapple">
+            {{formGroup fields.grappleDrag name="flags.cat.grapple.drag" value=grappleDrag hint=(localize "CAT.MEDKIT.Effect.GrappleDrag.Hint") rootId=@root.rootId}}
+        </fieldset>
+    {{/if}}
+
     <fieldset data-section="animation">
         <legend>{{localize "CAT.MEDKIT.Effect.Animation"}}</legend>
         {{formGroup fields.noAnimation name="flags.cat.noAnimation" value=noAnimation hint=(localize "CAT.MEDKIT.Effect.NoAnimation.Hint") rootId=@root.rootId}}

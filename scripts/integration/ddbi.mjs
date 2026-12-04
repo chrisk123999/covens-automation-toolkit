@@ -27,7 +27,7 @@ async function registerAutomations(module) {
     await Promise.all(packs.map(async id => {
         const pack = game.packs.get(id);
         if (!pack) return;
-        Logging.addEntry('DEBUG', 'Automation Compendium Registered: ' + pack.metadata.label + ' from ' + pack.metadata.packageName);
+        Logging.addEntry(Logging.DEBUG, 'Automation Compendium Registered: ' + pack.metadata.label + ' from ' + pack.metadata.packageName);
         const index = await pack.getIndex({fields: ['system.identifier', 'system.source', 'flags.ddbimporter.version', 'flags.cat.automation.source', 'type']});
         index.contents.forEach(entry => {
             const version = entry.flags.ddbimporter?.version;
@@ -56,7 +56,7 @@ async function registerScales() {
                 source: CONFIG.id,
                 rules: documentUtils.getRules(document),
                 identifier: scale.identifier,
-                classIdentifier: documentUtils.getIdentifier(document),
+                itemKey: `${document.type}:${documentUtils.getIdentifier(document)}`,
                 data: scale.toObject()
             });
         });

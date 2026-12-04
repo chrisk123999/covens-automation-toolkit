@@ -239,7 +239,7 @@ class CatEvent {
         });
         sortedTriggers = sortedTriggers.sort((a, b) => a.priority - b.priority);
         const endTime = performance.now();
-        Logging.addEntry('DEBUG', 'Trigger Collection Time: ' + (endTime - startTime) + ' milliseconds');
+        Logging.addEntry(Logging.DEBUG, 'Trigger Collection Time: ' + (endTime - startTime) + ' milliseconds');
         this._sortedTriggers = sortedTriggers;
         return this._sortedTriggers;
     }
@@ -268,7 +268,7 @@ class CatEvent {
     }
     async run({canOverlap = false, multiResult = false} = {}) {
         if (!this.actor) return;
-        Logging.addEntry('DEBUG', 'Executing ' + this.name + ' event for pass ' + this.pass + ' for ' + this.actor.name);
+        Logging.addEntry(Logging.DEBUG, 'Executing ' + this.name + ' event for pass ' + this.pass + ' for ' + this.actor.name);
         this.canOverlap = canOverlap;
         this.multiResult = multiResult;
         this._debugEvent();
@@ -276,10 +276,10 @@ class CatEvent {
         for (let trigger of this.sortedTriggers) {
             let result;
             if (typeof trigger.macro === 'string') {
-                Logging.addEntry('DEBUG', 'Executing Embedded Macro: ' + trigger.macroName + ' from ' + trigger.name);
+                Logging.addEntry(Logging.DEBUG, 'Executing Embedded Macro: ' + trigger.macroName + ' from ' + trigger.name);
                 result = await CatEvent.track(this.actor, () => this.executeScript(trigger.macro, trigger));
             } else {
-                Logging.addEntry('DEBUG', 'Executing Macro: ' + trigger.macroName + ' from ' + trigger.name);
+                Logging.addEntry(Logging.DEBUG, 'Executing Macro: ' + trigger.macroName + ' from ' + trigger.name);
                 try {
                     result = await CatEvent.track(this.actor, () => trigger.macro(trigger));
                 } catch (error) {
@@ -297,7 +297,7 @@ class CatEvent {
         return results;
     }
     runSync({canOverlap = false, multiResult = false} = {}) {
-        Logging.addEntry('DEBUG', 'Executing ' + this.name + ' event for pass ' + this.pass);
+        Logging.addEntry(Logging.DEBUG, 'Executing ' + this.name + ' event for pass ' + this.pass);
         this.canOverlap = canOverlap;
         this.multiResult = multiResult;
         this._debugEvent();
@@ -305,10 +305,10 @@ class CatEvent {
         for (let trigger of this.sortedTriggers) {
             let result;
             if (typeof trigger.macro === 'string') {
-                Logging.addEntry('DEBUG', 'Executing Embedded Macro: ' + trigger.macroName + ' from ' + trigger.name);
+                Logging.addEntry(Logging.DEBUG, 'Executing Embedded Macro: ' + trigger.macroName + ' from ' + trigger.name);
                 result = this.executeScriptSync(trigger.macro, trigger);
             } else {
-                Logging.addEntry('DEBUG', 'Executing Macro: ' + trigger.macroName + ' from ' + trigger.name);
+                Logging.addEntry(Logging.DEBUG, 'Executing Macro: ' + trigger.macroName + ' from ' + trigger.name);
                 try {
                     result = trigger.macro(trigger);
                 } catch (error) {
@@ -580,17 +580,17 @@ class RegionEvent extends CatEvent {
     }
     async run() {
         if (this.regions.length > 1) {
-            Logging.addEntry('DEBUG', 'Executing ' + this.name + ' event for pass ' + this.pass + ' for ' + this.regions.length + ' regions');
+            Logging.addEntry(Logging.DEBUG, 'Executing ' + this.name + ' event for pass ' + this.pass + ' for ' + this.regions.length + ' regions');
         } else {
-            Logging.addEntry('DEBUG', 'Executing ' + this.name + ' event for pass ' + this.pass + ' for ' + this.regions[0].name);
+            Logging.addEntry(Logging.DEBUG, 'Executing ' + this.name + ' event for pass ' + this.pass + ' for ' + this.regions[0].name);
         }
         this._debugEvent();
         for (let trigger of this.sortedTriggers) {
             if (typeof trigger.macro === 'string') {
-                Logging.addEntry('DEBUG', 'Executing Embedded Macro: ' + trigger.macroName + ' from ' + trigger.name);
+                Logging.addEntry(Logging.DEBUG, 'Executing Embedded Macro: ' + trigger.macroName + ' from ' + trigger.name);
                 await this.executeScript(trigger.macro, trigger);
             } else {
-                Logging.addEntry('DEBUG', 'Executing Macro: ' + trigger.macroName + ' from ' + trigger.name);
+                Logging.addEntry(Logging.DEBUG, 'Executing Macro: ' + trigger.macroName + ' from ' + trigger.name);
                 try {
                     await trigger.macro(trigger);
                 } catch (error) {

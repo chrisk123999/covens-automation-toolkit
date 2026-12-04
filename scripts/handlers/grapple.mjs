@@ -134,8 +134,9 @@ async function sizeCheck(sourceToken, targetToken, identifier, warning = true) {
     if (actorUtils.getSize(targetToken.actor) <= (size + 1)) return true;
     if (warning) genericUtils.notify(`CAT.GrappleShove.${identifier === 'grapple' ? 'Grapple' : 'Shove'}Size`, {type: 'warn'});
 }
-async function grapple(sourceToken, targetToken, {activity, rules, flatDC = activity?.save?.dc.value, contest = true, checkSize = true, conditions = [], bonus = 0} = {}) {
+async function grapple(sourceToken, targetToken, {activity, rules, flatDC = activity?.save?.dc.value, contest = true, checkSize = true, conditions = [], bonus = 0, escapeDisadvantage = false} = {}) {
     if (!sourceToken.actor || !targetToken.actor) return;
+    if (tokenUtils.getGrappled(sourceToken).some(token => token.id === targetToken.id)) return;
     if (checkSize) {
         if (!await sizeCheck(sourceToken, targetToken, 'grapple')) return;
     }
@@ -158,7 +159,8 @@ async function grapple(sourceToken, targetToken, {activity, rules, flatDC = acti
     if (conditions.length) data.targetEffectData.flags.cat.conditions = [...conditions];
     await new Events.GrappleEvent(sourceToken, targetToken, constants.grapplePasses.preGrapple, {data}).run();
     genericUtils.setProperty(data.sourceEffectData, 'flags.cat.grapple', {dc: data.dc, reach: data.reach, tokenId: targetToken.id});
-    genericUtils.setProperty(data.targetEffectData, 'flags.cat.grapple', {dc : data.dc, reach: data.reach,  tokenId: sourceToken.id});
+    genericUtils.setProperty(data.targetEffectData, 'flags.cat.grapple', {dc : data.dc, reach: data.reach,  tokenId: sourceToken.id, escapeDisadvantage});
+    genericUtils.setProperty(data.targetEffectData, 'flags.cat.follow.leader', sourceToken.uuid);
     let sourceEffect, targetEffect;
     if (contest) {
         if (data.dc === undefined) {
@@ -194,12 +196,8 @@ async function grappleMoved({action, document: effect, token}) {
     if (!info) return;
     const otherToken = token.parent.tokens.get(info.tokenId);
     if (!otherToken) return;
-    // don't auto-remove by normal motion in order to support dragging a grappled creature around without Rideable module
-    // e.g. player moves themselves but does not have permission to move the enemy token
-    const shove = action === 'catForce';
     const teleport = CONFIG.Token.movement.actions[action]?.teleport;
-    const outOfReach = !tokenUtils.isWithinDistance(token, otherToken, info.reach ?? 5, {wallsBlock: true});
-    if (teleport || (shove && outOfReach)) await documentUtils.deleteDocument(effect);
+    if (teleport || !tokenUtils.isWithinDistance(token, otherToken, info.reach ?? 5, {wallsBlock: true})) await documentUtils.deleteDocument(effect);
 }
 async function preGrappleEscape({workflow}) {
     const data = {};
@@ -227,6 +225,7 @@ async function preGrappleEscape({workflow}) {
     await new Events.GrappleEvent(choice, workflow.token.document, constants.grapplePasses.preEscape, {data: selected}).run();
     selected.dc ??= await legacyGrappleDC(choice.actor);
     if (selected.dc === undefined) noDCAutoSucceed(workflow, workflow.token);
+    else if (selected.effect.flags.cat.grapple.escapeDisadvantage) workflowUtils.grantRollModifier(workflow, 'dis', workflow.token.id, 'grapple-escape', selected.effect.name);
     workflowUtils.setActivity(workflow, escapeData(selected.dc).system.activities[workflow.activity.id]);
     workflowUtils.setWorkflowProperty(workflow, 'grappleEscape', {
         effectUuid: selected.effect.uuid, grapplerUuid: choice.uuid, remainingUuids: Object.values(data).filter(d => d.effect.id !== selected.effect.id).map(d => d.effect.uuid)

@@ -228,12 +228,12 @@ const patches = [
 function patch(enabled) {
     if (enabled) {
         for (const entry of patches) {
-            Logging.addEntry('DEBUG', 'Patching: ' + entry.path, {force: true});
+            Logging.addEntry(Logging.DEBUG, 'Patching: ' + entry.path, {force: true});
             libWrapper.register('cat', entry.path, entry.fn, entry.wrapType);
         }
     } else {
         for (const entry of patches) {
-            Logging.addEntry('DEBUG', 'Unpatching: ' + entry.path, {force: true});
+            Logging.addEntry(Logging.DEBUG, 'Unpatching: ' + entry.path, {force: true});
             libWrapper.unregister('cat', entry.path);
         }
     }

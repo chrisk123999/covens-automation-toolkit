@@ -6,12 +6,13 @@
 import {constants, Logging} from '../lib/_module.mjs';
 import {activityUtils, actorUtils, dialogUtils, distanceUtils, documentUtils, genericUtils, itemUtils, queryUtils, rollUtils} from './_module.mjs';
 /**
- * Midi workflow options that skip the attack and damage prompts.
- * @param {boolean} fast  Skip the prompts.
+ * Midi workflow options that roll the attack automatically and skip the damage prompt. The attack prompt still follows
+ * the rolling user's fast-forward setting, so advantage and situational bonuses can be chosen.
+ * @param {boolean} fast  Roll the attack automatically and skip the damage prompt.
  * @returns {object}
  */
 function fastWorkflowOptions(fast) {
-    return fast ? {fastForwardDamage: true, autoFastAttack: true, autoRollAttack: true} : {};
+    return fast ? {fastForwardDamage: true, autoRollAttack: true} : {};
 }
 /**
  * The activity's action type for the workflow's attack mode, such as `mwak` or `rsak`.
@@ -70,7 +71,7 @@ function isAttackType(workflow, type = 'attack') {
  *                                                       consumption. An array of indices spends only those consumption
  *                                                       targets.
  * @param {boolean} [options.spellSlot]                  Spend a spell slot. Defaults to true.
- * @param {boolean} [options.fast]                       Skip the attack and damage prompts. Defaults to false.
+ * @param {boolean} [options.fast]                       Roll the attack automatically and skip the damage prompt. Defaults to false.
  * @param {boolean} [options.autoDamage]                 Roll damage by midi's autoRollDamage setting, or on hit when
  *                                                       that setting is off. Defaults to true.
  * @returns {Promise<MidiQOL.Workflow|undefined>}        Undefined when midi declines the use.
@@ -135,7 +136,7 @@ async function completeActivityUse(activity, targets = [], {config = {}, options
  *                                                       consumption. An array of indices spends only those consumption
  *                                                       targets.
  * @param {boolean} [options.spellSlot]                  Spend a spell slot. Defaults to true.
- * @param {boolean} [options.fast]                       Skip the attack and damage prompts. Defaults to true.
+ * @param {boolean} [options.fast]                       Roll the attack automatically and skip the damage prompt. Defaults to true.
  * @returns {Promise<MidiQOL.Workflow|undefined>}        Undefined when midi declines the use.
  * @example
  * const activity = itemUtils.getActivityByIdentifier(item, 'explode');
@@ -164,7 +165,7 @@ async function syntheticActivityRoll(activity, targets = [], {config = {}, optio
  *                                                       consumption. An array of indices spends only those consumption
  *                                                       targets.
  * @param {boolean} [options.spellSlot]                  Spend a spell slot. Defaults to true.
- * @param {boolean} [options.fast]                       Skip the attack and damage prompts. Defaults to true.
+ * @param {boolean} [options.fast]                       Roll the attack automatically and skip the damage prompt. Defaults to true.
  * @returns {Promise<MidiQOL.Workflow|undefined>}
  * @example
  * const activityData = activity.toObject();
@@ -227,7 +228,7 @@ async function spendScaledCost(item, activityIdentifier, amount) {
  *                                                       equivalent slot.
  * @param {boolean} [options.consumeResources]           Spend the resources the activity consumes. Defaults to true.
  * @param {boolean} [options.spellSlot]                  Spend a spell slot. Defaults to true.
- * @param {boolean} [options.fast]                       Skip the attack and damage prompts. Defaults to false.
+ * @param {boolean} [options.fast]                       Roll the attack automatically and skip the damage prompt. Defaults to false.
  * @param {boolean} [options.autoDamage]                 Roll damage by midi's autoRollDamage setting, or on hit when
  *                                                       that setting is off. Defaults to true.
  * @returns {Promise<MidiQOL.Workflow|undefined>}        Undefined when midi declines the use.
@@ -285,7 +286,7 @@ async function completeItemUse(item, targets = [], {config = {}, options = {}, d
  *                                                       equivalent slot.
  * @param {boolean} [options.consumeResources]           Spend the resources the activity consumes. Defaults to true.
  * @param {boolean} [options.spellSlot]                  Spend a spell slot. Defaults to true.
- * @param {boolean} [options.fast]                       Skip the attack and damage prompts. Defaults to true.
+ * @param {boolean} [options.fast]                       Roll the attack automatically and skip the damage prompt. Defaults to true.
  * @returns {Promise<MidiQOL.Workflow|undefined>}        Undefined when midi declines the use.
  * @example
  * const workflow = await workflowUtils.syntheticItemRoll(item, [target.document]);
@@ -312,7 +313,7 @@ async function syntheticItemRoll(item, targets = [], {config = {}, options = {},
  *                                                       equivalent slot.
  * @param {boolean} [options.consumeResources]           Spend the resources the activity consumes. Defaults to true.
  * @param {boolean} [options.spellSlot]                  Spend a spell slot. Defaults to true.
- * @param {boolean} [options.fast]                       Skip the attack and damage prompts. Defaults to true.
+ * @param {boolean} [options.fast]                       Roll the attack automatically and skip the damage prompt. Defaults to true.
  * @returns {Promise<MidiQOL.Workflow|undefined>}
  * @example
  * const itemData = item.toObject();

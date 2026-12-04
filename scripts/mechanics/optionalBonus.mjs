@@ -1,6 +1,6 @@
 import {DialogApp, PhasedDialogApp} from '../applications/_module.mjs';
 import {constants, D20Bonus, DamageBonus, Events} from '../lib/_module.mjs';
-import {dialogUtils, queryUtils, rollUtils, workflowUtils} from '../utilities/_module.mjs';
+import {actorUtils, dialogUtils, documentUtils, queryUtils, rollUtils, workflowUtils} from '../utilities/_module.mjs';
 
 const phaseLabels = {
     preRoll: 'CAT.OptionalBonus.Phase.PreRoll',
@@ -12,6 +12,22 @@ async function resolveBonusRolls(bonuses, actor, rollClass) {
     const label = bonuses.map(bonus => bonus.name).join(', ');
     for (const bonus of bonuses) bonus.roll.options.cat = {...bonus.roll.options.cat, source: bonus.name, bonusId: bonus.id};
     return await rollUtils.resolveManualRolls(bonuses.map(bonus => bonus.roll), actor, label, {rollClass});
+}
+
+function removeAntimagic(tokens) {
+    return Array.from(tokens).filter(token => !actorUtils.hasAntimagic(token.actor));
+}
+
+function isAntimagicBlocked(bonus, workflow) {
+    if (!documentUtils.isMagical(bonus.document)) return false;
+    if (actorUtils.hasAntimagic(bonus.actor) || actorUtils.hasAntimagic(bonus.targetActor)) return true;
+    if (!(bonus instanceof DamageBonus)) return false;
+    if (bonus.targetOptions.size) bonus.targetOptions = removeAntimagic(bonus.targetOptions);
+    const candidates = bonus.targets.size ? bonus.targets : (workflow?.hitTargets?.size ? workflow.hitTargets.documents : workflow?.targets.documents ?? []);
+    const allowed = removeAntimagic(candidates);
+    if (!allowed.length) return true;
+    if (allowed.length !== Array.from(candidates).length) bonus.targets = allowed;
+    return false;
 }
 
 class BonusSession {
@@ -50,6 +66,7 @@ class BonusSession {
             if (targetActor) bonus.targetActor = targetActor;
             if (type) bonus.type = type;
             if (bonus.targetActor && bonus.isThirdParty && !game.settings.get('cat', 'thirdPartyReactions')) continue;
+            if (isAntimagicBlocked(bonus, workflow)) continue;
             if (bonus.maxTargets > 0 && bonus.targetOptions.size === 1) bonus.maxTargets = 0;
             this.#bonuses.push(bonus);
         }
@@ -247,8 +264,8 @@ async function damage(workflow) {
         }
         if (!bonus.roll._evaluated) await bonus.roll.evaluate({allowInteractive: false});
         bonus.roll.options.type ||= defaultDamageType;
+        if (bonus.use && await bonus.use(workflow, bonuses) === false) continue;
         fullRoll.push(bonus.roll);
-        if (bonus.use) await bonus.use(workflow, bonuses);
     }
     if (fullRoll.length) {
         rolls.push(...fullRoll);
@@ -260,7 +277,7 @@ async function damage(workflow) {
         bonus.roll = targetedRolls[i];
         if (!bonus.roll._evaluated) await bonus.roll.evaluate({allowInteractive: false});
         const type = bonus.roll.options.type ||= defaultDamageType;
-        if (bonus.use) await bonus.use(workflow, bonuses);
+        if (bonus.use && await bonus.use(workflow, bonuses) === false) continue;
         for (const target of bonus.targets) {
             targetedData[target.id] ??= {};
             targetedData[target.id][type] = (targetedData[target.id][type] ?? 0) + (type === 'healing' ? -bonus.roll.total : bonus.roll.total);

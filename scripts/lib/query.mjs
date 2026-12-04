@@ -174,14 +174,14 @@ async function remoteMacro({identifier, rules, source, macroData}, {timeout, use
         signal.deadline = Date.now() + timeout - 1000;
     }
     const key = `${source}|${identifier}|${rules}`;
-    Logging.addEntry('DEBUG', `User ${user.name} (${user.id}) called a remote macro on ${game.user.name}'s (${game.user.id}) client. (${key})`);
+    Logging.addEntry(Logging.DEBUG, `User ${user.name} (${user.id}) called a remote macro on ${game.user.name}'s (${game.user.id}) client. (${key})`);
     const entry = constants.macros.getFnMacros(source, rules, identifier, 'remote');
     if (!entry) return Logging.addMacroWarning(source, identifier, `Remote macro not found. (key) ${key}`);
     const errorData = {macroClass: {source, identifier, rules}, sender: user.id, receiver: game.user.id, scope: macroData};
     if (entry.macros.length === 1) {
         let result;
         const macro = entry.macros[0].macro;
-        Logging.addEntry('DEBUG', `Executing Remote Macro: ${macro.name} from ${key}`);
+        Logging.addEntry(Logging.DEBUG, `Executing Remote Macro: ${macro.name} from ${key}`);
         try { result = await macro({...macroData, signal}); }
         catch (e) { Logging.logMacroException(errorData, e); }
         return result;
@@ -191,13 +191,17 @@ async function remoteMacro({identifier, rules, source, macroData}, {timeout, use
         for (let i = 0; i < entry.macros.length; i++) {
             let result;
             const macro = entry.macros[i].macro;
-            Logging.addEntry('DEBUG', `Executing Remote Macro ${i + 1} of ${entry.macros.length}: ${macro.name} from ${key}`);
+            Logging.addEntry(Logging.DEBUG, `Executing Remote Macro ${i + 1} of ${entry.macros.length}: ${macro.name} from ${key}`);
             try { result = await macro({...macroData, signal}); }
             catch (e) { Logging.logMacroException(errorData, e); }
             results.push(result);
         }
         return results;
     }
+}
+async function rollHitDie({actorUuid, denomination, heal, spend, rollMode, message}) {
+    const actor = await fromUuid(actorUuid);
+    if (actor) return await actor.rollHitDie({denomination, modifyHitPoints: heal, modifyHitDice: spend}, {}, {create: message, rollMode});
 }
 function registerQueries() {
     const handlers = {
@@ -226,7 +230,8 @@ function registerQueries() {
         syntheticItemDataRoll,
         syntheticActivityDataRoll,
         macroWarning,
-        remoteMacro
+        remoteMacro,
+        rollHitDie
     };
     for (const [name, fn] of Object.entries(handlers)) {
         globalThis.CONFIG.queries['cat.' + name] = fn;

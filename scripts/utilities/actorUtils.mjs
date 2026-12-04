@@ -376,8 +376,8 @@ async function applyConditions(actor, conditions, {overlay = false} = {}) {
 }
 
 /**
- * Get the `system.spells` key, such as `spell2` or `pact`, for slots of exactly this level. With `canCast`, returns the
- * first key at this level or higher that still has a slot left.
+ * Get the `system.spells` key, such as `spell2` or `pact`, for slots of exactly this level, preferring a key that still
+ * has a slot left. With `canCast`, returns the first key at this level or higher that still has a slot left.
  * @param {Actor5e} actor              Actor to read from.
  * @param {number} level               Spell level.
  * @param {object} [options]           Additional options.
@@ -388,7 +388,8 @@ async function applyConditions(actor, conditions, {overlay = false} = {}) {
  */
 function getEquivalentSpellSlotName(actor, level, {canCast = false} = {}) {
     if (!canCast) {
-        return Object.entries(actor.system.spells)?.find(i => i[1].level == level)?.[0];
+        const entries = Object.entries(actor.system.spells).filter(i => i[1].level == level);
+        return (entries.find(i => i[1].value) ?? entries[0])?.[0];
     } else {
         return Object.entries(actor.system.spells)?.find(i => i[1].level >= level && i[1].value)?.[0];
     }
@@ -445,7 +446,8 @@ async function recoverSpellSlots(actor, level, {amount = 1} = {}) {
 
 /**
  * Spend the dice picked with {@link dialogUtils.selectHitDie} and roll them with the actor's roll data. Class hit dice
- * are spent from the class; other items spend their uses and roll their configured `diceSize`.
+ * are spent from the class; other items spend their uses and roll their configured `diceSize`. This does not trigger
+ * hit die events.
  * @param {Actor5e} actor           Actor whose roll data the roll uses.
  * @param {Array<{document: Item5e, amount: number}>|false} selections
  *                                  Result of {@link dialogUtils.selectHitDie}.
@@ -476,6 +478,34 @@ async function spendHitDice(actor, selections, {roll = true} = {}) {
 }
 
 /**
+ * Roll one hit die from the actor and trigger hit die events. The highest available die is used
+ * when no {@link denomination} is specified. A warning banner is shown when no hit dice remain.
+ * @param {Actor5e} actor                                     Actor who rolls the die.
+ * @param {object} [options]                                  Additional options.
+ * @param {boolean} [options.heal]                            The actor gains hit points equal to the amount rolled plus their con mod.
+ * @param {boolean} [options.spend]                           Spend the die. One must be available even when this is false.
+ * @param {boolean} [options.message]                         Create the default chat card for the roll.
+ * @param {'public'|'self'|'gm'|'blind'} [options.rollMode]   Change the roll mode for the default chat card.
+ * @param {'d4'|'d6'|'d8'|'d10'|'d12'} [options.denomination] The die to spend. Shows a warning if none are available.
+ * @returns {Promise<foundry.dice.Roll[]|null>}               An array containing the roll, or null if no dice were available.
+ * @example
+ * const hd = actor.system.attributes.hd;
+ * if (!hd.value) return;
+ * let denomination = hd.largestAvailable || ('d' + hd.denomination);
+ * if (hd.sizes?.filter(s => hd.bySize['d' + s]).size > 1) {
+ *     const choice = (await dialogUtils.selectHitDie(actor))?.[0];
+ *     if (!choice?.amount) return;
+ *     denomination = choice.document.system.hd.denomination;
+ *  }
+ *  await actorUtils.rollHitDie(actor, {denomination});
+ */
+async function rollHitDie(actor, {denomination, heal = true, spend = true, rollMode, message} = {}) {
+    if ((heal || spend) && !queryUtils.hasPermission(actor, game.user.id))
+        return await queryUtils.query('rollHitDie', queryUtils.gmUser(), {actorUuid: actor.uuid, denomination, heal, spend, rollMode, message});
+    return await actor.rollHitDie({denomination, modifyHitPoints: heal, modifyHitDice: spend}, {}, {create: message, rollMode});
+}
+
+/**
  * Get the actor's spells that it can cast right now, as decided by {@link itemUtils.canCast}. Pass `identifiers` to
  * check only those spells.
  * @param {Actor5e} actor                   Actor to search.
@@ -491,6 +521,16 @@ function getCastableSpells(actor, {identifiers = []} = {}) {
     return validSpells.filter(i => itemUtils.canCast(i));
 }
 
+/**
+ * Whether the actor stands in an area of antimagic.
+ * @param {Actor5e} [actor]  Actor to check.
+ * @returns {boolean}        False when `actor` is undefined.
+ * @example
+ * if (actorUtils.hasAntimagic(target.actor)) return;
+ */
+function hasAntimagic(actor) {
+    return !!actor?.statuses.has('antimagic');
+}
 /**
  * Whether the actor cannot take a reaction: midi records its reaction as used, or it has the system's No Reactions
  * effect.
@@ -755,6 +795,7 @@ function hasTools(actor, baseItems, {equipped = true} = {}) {
         || item.system.activities?.some(activity => activity.type === 'check' && baseItems.some(tool => activity.check.associated.has(tool)))));
 }
 export default {
+    hasAntimagic,
     hasTools,
     getEffects,
     getGroups,
@@ -783,6 +824,7 @@ export default {
     spendSpellSlots,
     recoverSpellSlots,
     spendHitDice,
+    rollHitDie,
     getCastableSpells,
     hasUsedReaction,
     hasNoReactions,

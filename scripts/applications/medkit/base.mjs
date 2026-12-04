@@ -714,7 +714,7 @@ export default class MedkitApp extends CatApp {
             this.#buildOption({key: `summon-compendium-cr-${i}`, type: 'text', label: 'CAT.MEDKIT.Summons.CompendiumMaxCR'}, {name: `${base}.compendium.maxCR`, value: entry.compendium?.maxCR ?? ''}),
             this.#buildOption({key: `summon-compendium-tiers-${i}`, type: 'text', label: 'CAT.MEDKIT.Summons.CompendiumTiers.Label', hint: 'CAT.MEDKIT.Summons.CompendiumTiers.Hint'}, {name: `${base}.compendium.tiers`, value: entry.compendium?.tiers ?? ''}),
             this.#buildOption({key: `summon-compendium-random-${i}`, type: 'checkbox', label: 'CAT.MEDKIT.Summons.CompendiumRandomTier'}, {name: `${base}.compendium.randomTier`, value: entry.compendium?.randomTier ?? false}),
-            this.#buildOption({key: `summon-compendium-owner-picks-${i}`, type: 'checkbox', label: 'CAT.MEDKIT.Summons.CompendiumOwnerPicks'}, {name: `${base}.compendium.ownerPicks`, value: entry.compendium?.ownerPicks ?? false})
+            this.#buildOption({key: `summon-compendium-owner-picks-${i}`, type: 'checkbox', label: 'CAT.MEDKIT.Summons.CompendiumOwnerPicks'}, {name: `${base}.compendium.ownerPicks`, value: entry.compendium?.ownerPicks ?? true})
         ];
         if (profiles.length) fieldList.unshift(this.#buildOption({key: `summon-profile-${i}`, type: 'select', label: 'CAT.MEDKIT.Summons.Profile.Label', hint: 'CAT.MEDKIT.Summons.Profile.Hint', options: [{value: '', label: 'CAT.Config.None'}, ...profiles]}, {name: `${base}.profile`, value: entry.profile ?? ''}));
         return fieldList;
@@ -908,7 +908,9 @@ export default class MedkitApp extends CatApp {
         if (!selection?.source || !selection?.identifier) return [];
         const animation = constants.animations?.getAnimation(selection.source, selection.identifier);
         if (!animation?.config) return [];
-        return Object.entries(animation.config).map(([key, desc]) => {
+        const manual = animation.manual.length > 0 && !!(stored.manual ?? animation.config.manual.default);
+        const shown = key => !animation.manual.length || key === 'manual' || key.startsWith('sound') || key === 'impactSound' || /^manual[A-Z]/.test(key) === manual;
+        return Object.entries(animation.config).filter(([key]) => shown(key)).map(([key, desc]) => {
             const normalized = {key, type: desc.type, label: desc.label, hint: desc.hint, default: desc.default, fileType: desc.fileType, sequencer: desc.sequencer};
             if (desc.type === 'select') {
                 normalized.options = Object.entries(desc.options ?? {})
@@ -1318,12 +1320,12 @@ export default class MedkitApp extends CatApp {
             const id = item.uuid;
             if (visited.has(id)) return;
             if (item.flags.cat?.ignoreItem) {
-                Logging.addEntry('WARNING', `Ignored in mass apply: ${item.name} (ID: ${item.id})`);
+                Logging.addEntry(Logging.WARNING, `Ignored in mass apply: ${item.name} (ID: ${item.id})`);
                 visited.add(id);
                 return;
             }
             if (visiting.has(id)) {
-                Logging.addEntry('WARNING', 'Circular dependency detected involving item:' + item.name + '(ID: ' + item.id + ')');
+                Logging.addEntry(Logging.WARNING, 'Circular dependency detected involving item:' + item.name + '(ID: ' + item.id + ')');
                 cycleDetected = true;
                 return;
             }
@@ -1697,7 +1699,7 @@ export default class MedkitApp extends CatApp {
         } else if (name.startsWith('flags.cat.')) {
             if (name.endsWith('aliases')) value = value.split(',').map(v => v.trim());
             foundry.utils.setProperty(this.#flags, name.slice('flags.cat.'.length), value);
-            if (singleCombobox || inMultiCombobox) { this.render(); return; }
+            if (singleCombobox || inMultiCombobox || name.endsWith('.manual')) { this.render(); return; }
             return;
         } else {
             return;

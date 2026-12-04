@@ -3,7 +3,7 @@
  * panels, and the region flags CAT reads for visibility and spell wards.
  * @module
  */
-import {distanceUtils, documentUtils, effectUtils, summonUtils, tokenUtils} from './_module.mjs';
+import {actorUtils, distanceUtils, documentUtils, effectUtils, itemUtils, summonUtils, tokenUtils} from './_module.mjs';
 import {constants, Events} from '../lib/_module.mjs';
 import regionShapes from '../lib/regionShapes.mjs';
 const wallPresets = {
@@ -595,6 +595,38 @@ async function addRegionTimer(activity, region, rounds = Number(activity.duratio
     return effect;
 }
 /**
+ * Whether this region is an area of antimagic, meaning it has an enabled `dnd5e.antimagic` behavior.
+ * @param {foundry.documents.RegionDocument} region  Region to check.
+ * @returns {boolean}
+ * @example
+ * const fields = canvas.scene.regions.filter(region => regionUtils.isAntimagic(region));
+ */
+function isAntimagic(region) {
+    return region.behaviors.some(behavior => behavior.type === 'dnd5e.antimagic' && !behavior.disabled);
+}
+/**
+ * Whether this region comes from magic.
+ * @param {foundry.documents.RegionDocument} [region]  Region to check.
+ * @returns {boolean}                                  False for regions without an activity.
+ * @example
+ * const magicalRegions = canvas.scene.regions.filter(region => regionUtils.isMagical(region));
+ */
+function isMagical(region) {
+    const activity = region && getActivity(region);
+    return documentUtils.isMagical(activity) || itemUtils.isMagical(activity?.item);
+}
+/**
+ * Whether this region's magic is suppressed for a token.
+ * @param {foundry.documents.RegionDocument} region  Region to check.
+ * @param {foundry.documents.TokenDocument} token    Token standing in the region.
+ * @returns {boolean}
+ * @example
+ * if (regionUtils.isSuppressed(region, workflow.token.document)) return;
+ */
+function isSuppressed(region, token) {
+    return isMagical(region) && actorUtils.hasAntimagic(token.actor) && token.regions.has(region);
+}
+/**
  * Whether this region is a spell ward, meaning it carries a `cat.spellWard` flag.
  * @param {foundry.documents.RegionDocument} region  Region to check.
  * @returns {boolean}
@@ -622,7 +654,7 @@ function isSpellWarded(token, item, castLevel, sourceToken) {
 }
 /**
  * Place a light at the center of the region's area from {@link getArea}. The light depends on the region, so it is
- * deleted with it.
+ * deleted with it, and is flagged with the region's uuid in `flags.cat.region`.
  * @param {foundry.documents.RegionDocument} region  Region the light belongs to.
  * @param {object} [config]                          Light config, with radii in feet. Other keys are passed to the
  *                                                   light's `config` as they are.
@@ -639,6 +671,7 @@ async function createRegionLight(region, {bright, dim, ...config} = {}) {
     const [light] = await documentUtils.createEmbeddedDocuments(scene, 'AmbientLight', [{
         x: Math.round(x),
         y: Math.round(y),
+        flags: {cat: {region: region.uuid}},
         config: {...config, bright: distanceUtils.convertDistance(scene, bright ?? 0), dim: dim === undefined ? Math.max(radius, 0) / scene.dimensions.distancePixels : distanceUtils.convertDistance(scene, dim)}
     }]);
     if (!light) return;
@@ -646,6 +679,9 @@ async function createRegionLight(region, {bright, dim, ...config} = {}) {
     return light;
 }
 export default {
+    isAntimagic,
+    isMagical,
+    isSuppressed,
     getActivity,
     isSpellWard,
     isSpellWarded,

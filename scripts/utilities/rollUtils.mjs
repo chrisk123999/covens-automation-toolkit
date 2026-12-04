@@ -438,7 +438,7 @@ function simplify(roll) {
     }
     roll.resetFormula();
     const formula = dnd5e.dice.simplifyRollFormula(roll.formula);
-    return new roll.constructor(formula, roll.data, roll.options);
+    return new roll.constructor(formula || '0', roll.data, roll.options);
 }
 
 const REPLACE_MODES = {

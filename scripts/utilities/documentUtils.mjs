@@ -339,6 +339,23 @@ function getEffectData(document, id, {duration, concentrationItem, ...catData} =
     return effectData;
 }
 /**
+ * Whether a document is magical in the system's terms. An activity is magical when it requires magic to be used, which
+ * the system always sets for spells. An active effect is magical when it carries the system's magical flag. An item is
+ * magical through {@link itemUtils.isMagical}.
+ * @param {Activity|Item5e|ActiveEffect5e} [document]  Document to check.
+ * @returns {boolean}                                  False for other documents and when `document` is undefined.
+ * @example
+ * if (documentUtils.isMagical(workflow.activity) && actorUtils.hasAntimagic(target.actor)) return;
+ */
+function isMagical(document) {
+    switch (document?.documentName) {
+        case 'Activity': return !!document.visibility?.requireMagic;
+        case 'ActiveEffect': return !!document.system?.magical;
+        case 'Item': return itemUtils.isMagical(document);
+        default: return false;
+    }
+}
+/**
  * Build effect creation data from scratch. A spell or magical item marks the effect magical, and an activity supplies
  * the duration when none is passed. Any other option is a {@link CatEffectData} property applied with
  * {@link dataUtils.buildEffectData}.
@@ -427,6 +444,7 @@ function exportDocument(document, {automation = false} = {}) {
     foundry.utils.saveDataToFile(JSON.stringify(data, null, 2), 'application/json', `${filename}.json`);
 }
 export default {
+    isMagical,
     getRules,
     getSource,
     getIdentifier,

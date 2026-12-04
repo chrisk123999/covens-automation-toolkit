@@ -1,8 +1,8 @@
 import {Logging} from '../lib/_module.mjs';
 async function fetch(wrapped, documentClass, options = {}) {
-    const isCatRequest = Array.isArray(options.filters) && options.filters.some(f => 
+    const isCatRequest = Array.isArray(options.filters) && options.filters.some(f =>
         Object.hasOwn(f, '_exceptionIdentifiers') ||
-        Object.hasOwn(f, '_customPredicate') || 
+        Object.hasOwn(f, '_customPredicate') ||
         Object.hasOwn(f, '_exceptionUuids') ||
         Object.hasOwn(f, '_allowedPacks')
     );
@@ -14,7 +14,7 @@ async function fetch(wrapped, documentClass, options = {}) {
     options.filters = options.filters.filter(f => {
         if (Object.hasOwn(f, '_customPredicate')) {
             customPredicate = f._customPredicate;
-            return false; 
+            return false;
         }
         if (Object.hasOwn(f, '_allowedPacks')) {
             allowedPacks = f._allowedPacks;
@@ -46,7 +46,7 @@ async function fetch(wrapped, documentClass, options = {}) {
         const identifier = exceptionIdentifiers?.length ? new Set(exceptionIdentifiers) : {has: () => false};
         const exceptions = r => uuid.has(r.uuid) || identifier.has(r.system.identifier);
         results = results.filter(r => {
-            if (!r.uuid) return false; 
+            if (!r.uuid) return false;
             const parts = r.uuid.split('.');
             return (parts.length >= 3 && allowed.has(parts[1] + '.' + parts[2])) || exceptions(r);
         });
@@ -56,10 +56,10 @@ async function fetch(wrapped, documentClass, options = {}) {
 }
 function patch(enabled) {
     if (enabled) {
-        Logging.addEntry('DEBUG', 'Patching: dnd5e.applications.CompendiumBrowser.fetch');
+        Logging.addEntry(Logging.DEBUG, 'Patching: dnd5e.applications.CompendiumBrowser.fetch');
         libWrapper.register('cat', 'dnd5e.applications.CompendiumBrowser.fetch', fetch, 'WRAPPER');
     } else {
-        Logging.addEntry('DEBUG', 'Unpatching: dnd5e.applications.CompendiumBrowser.fetch');
+        Logging.addEntry(Logging.DEBUG, 'Unpatching: dnd5e.applications.CompendiumBrowser.fetch');
         libWrapper.unregister('cat', 'dnd5e.applications.CompendiumBrowser.fetch');
     }
 }

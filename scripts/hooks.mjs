@@ -1,5 +1,5 @@
 import * as events from './events/_module.mjs';
-import {activities, chat, combat, contextmenu, customMacros, effects, quickConditions, sounds, summon, targetRollModes, troubleshooter, welcome} from './handlers/_module.mjs';
+import {activities, antimagic, chat, combat, contextmenu, customMacros, effects, quickConditions, sounds, summon, targetRollModes, troubleshooter, welcome} from './handlers/_module.mjs';
 import {animationModules, dae, ddbi, macroautocomplete, tidy5e, vae} from './integration/_modules.mjs';
 import {constants} from './lib/_module.mjs';
 import {dialogUtils, queryUtils} from './utilities/_module.mjs';
@@ -45,6 +45,8 @@ export function readyHooks() {
     Hooks.on(constants.workflowHookNames.preambleComplete, events.workflowEvents.preambleComplete);
     Hooks.on(constants.workflowHookNames.preAttackRollConfig, events.workflowEvents.attackRollConfig);
     Hooks.on(constants.workflowHookNames.preRollAttack, events.workflowEvents.preRollAttack);
+    Hooks.on(constants.workflowHookNames.postBuildAttack, events.workflowEvents.postBuildAttack);
+    Hooks.on(constants.workflowHookNames.postBuildDamage, events.workflowEvents.postBuildDamage);
     Hooks.on(constants.workflowHookNames.postAttackRoll, events.workflowEvents.postAttackRoll);
     Hooks.on(constants.workflowHookNames.checkHitTarget, events.workflowEvents.checkHitTarget);
     Hooks.on(constants.workflowHookNames.hitsChecked, events.workflowEvents.hitsChecked);
@@ -81,6 +83,8 @@ export function readyHooks() {
     // Token Events
     Hooks.on(constants.tokenHookNames.preDeleteToken, events.tokenEvents.preDeleteToken);
     Hooks.on(constants.tokenHookNames.preCreateToken, events.tokenEvents.preCreateToken);
+    Hooks.on(constants.tokenHookNames.createToken, events.tokenEvents.createToken);
+    Hooks.on(constants.tokenHookNames.deleteToken, events.tokenEvents.deleteToken);
     // Actor Events
     Hooks.on(constants.actorHookNames.preDeleteActor, events.actorEvents.preDeleteActor);
     Hooks.on(constants.actorHookNames.createActor, events.actorEvents.createActor);
@@ -99,6 +103,10 @@ export function readyHooks() {
         Hooks.once(constants.auraHookNames.catReady, events.auraEvents.catReady);
         Hooks.once(constants.auraHookNames.catReady, troubleshooter.startup);
         Hooks.on(constants.auraHookNames.canvasReady, events.auraEvents.canvasReady);
+        ['createRegion', 'updateRegion', 'deleteRegion'].forEach(hook => Hooks.on(hook, antimagic.regionChanged));
+        ['createRegionBehavior', 'updateRegionBehavior', 'deleteRegionBehavior'].forEach(hook => Hooks.on(hook, antimagic.behaviorChanged));
+        Hooks.on('createWall', antimagic.wallChanged);
+        ['createAmbientLight', 'updateAmbientLight'].forEach(hook => Hooks.on(hook, antimagic.lightChanged));
         Hooks.on(constants.auraHookNames.createScene, events.auraEvents.createScene);
         Hooks.on(constants.auraHookNames.deleteScene, events.auraEvents.deleteScene);
         Hooks.on(constants.auraHookNames.updateScene, events.auraEvents.updateScene);

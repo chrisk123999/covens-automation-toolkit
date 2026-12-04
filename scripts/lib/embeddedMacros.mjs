@@ -27,7 +27,7 @@ export default class EmbeddedMacros {
     async addMacro(data) {
         let macro = this.getMacro(data.name);
         if (macro) {
-            Logging.addEntry('WARNING', 'Embedded macro ' + data.name + ' already exists on document!');
+            Logging.addEntry(Logging.WARNING, 'Embedded macro ' + data.name + ' already exists on document!');
             return;
         }
         this.embeddedMacros.push(data);

@@ -1,3 +1,28 @@
+# 0.1.12 Release:
+## Update Notes:
+- **BREAKING**: registered advancement scales now require `itemKey`, a replacement for `classIdentifier`. This expands support for scales to backgrounds, feats, and races.
+- New `animationUtils.pickFile` returns the first Sequencer database path that exists.
+- New `animationUtils.resolveFile` resolves Sequencer database paths.
+- New `tokenCreated` and `tokenDeleted` movement passes.
+- New `tokenUtils.getLinearDistanceMoved` returns how far a token moved in a straight line at the end of its movement. Its `toward` option only counts a line that points toward a given token.
+- New Drag Grappled Creatures setting in Mechanics, and a matching toggle on each grapple's CatKit.
+- Animations can register `manual` roles. The Medkit's Manual toggle then shows one file field per role.
+- Summon token images accept Sequencer database paths, comma-separated to fall back.
+- The summon picker goes to the item's owner unless Owner Picks is turned off.
+- `tokenUtils.grapple` accepts `escapeDisadvantage`, giving the target disadvantage on checks to escape that grapple.
+- Grappled creatures are dragged behind their grappler along its path, stopped by walls. Dragging costs 1 extra foot per foot unless the creature is two or more sizes smaller (or Tiny under the 2024 rules).
+- A grapple ends when the grappler or target moves out of reach.
+- An effect with `flags.cat.follow.leader` set to a token uuid makes its owner's token move along with that token.
+- Antimagic Field: magical activities, bonuses and teleports skip creatures inside the field, magic weapons and ammunition lose their bonus against them, and magical walls, lights and darkness are suppressed where the field covers them.
+- A damage bonus whose `onUse` returns `false` is dropped from the roll.
+- Effects removed by a CAT special duration are deleted with `expiry-reason` set to `cat:specialDuration`.
+## Bug Fixes:
+- Optional bonuses with no formula, such as the Arcane Jolt heal rider, no longer error when taken.
+- Summon placement works for creatures with wildcard token images.
+- Synthetic and fast activity rolls no longer force the attack roll dialog closed. The attack still rolls automatically and its dialog follows the user's fast-forward setting.
+- Gambit's Premades Counterspell no longer triggers on a spell's hidden follow-up activities that spend no slot.
+- Spell bonuses count Pact Magic slots and start at the lowest level with a slot left.
+- Grappling a creature the grappler already holds no longer adds a second grapple.
 # 0.1.11 Release:
 ## Update Notes:
 - New DDB Importer Integration setting. CAT mass applies automations to DDBI character imports and munches.

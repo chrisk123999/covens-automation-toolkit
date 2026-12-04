@@ -1,8 +1,8 @@
 import {effects, manualRolls, regions, weapon} from '../handlers/_module.mjs';
-import {diceSoNice} from '../integration/_modules.mjs';
+import {diceSoNice, gambitsPremades} from '../integration/_modules.mjs';
 import {constants, Events} from '../lib/_module.mjs';
 import {optionalBonus, regionAttacks, regionDamage, regionVisibility} from '../mechanics/_module.mjs';
-import {workflowUtils} from '../utilities/_module.mjs';
+import {actorUtils, documentUtils, workflowUtils} from '../utilities/_module.mjs';
 async function preTargeting({activity, token, config, dialog, message}) {
     if (config?.workflow && activity.actor) workflowUtils.setWorkflowProperty(config.workflow, 'usedBefore', {bonus: MidiQOL.hasUsedBonusAction(activity.actor), reaction: MidiQOL.hasUsedReaction(activity.actor)});
     let event = await new Events.PreTargetingWorkflowEvent(constants.workflowPasses.preTargeting, {activity, token, config, dialog, message}).run();
@@ -15,11 +15,24 @@ async function refundAborted(workflow) {
 }
 async function preItemRoll(workflow) {
     if (game.settings.get('cat', 'diceSoNice') && game.modules.get('dice-so-nice')?.active) diceSoNice.preItemRoll(workflow);
+    if (game.modules.get('gambits-premades')?.active) gambitsPremades.preItemRoll(workflow);
     let event = await new Events.WorkflowEvent(constants.workflowPasses.preItemRoll, workflow).run();
     await refundAborted(workflow);
     if (event) return false;
 }
+async function removeAntimagicTargets(workflow) {
+    const activity = workflow.activity;
+    if (!documentUtils.isMagical(activity) || activity.attack?.type?.classification === 'weapon') return;
+    const blocked = workflow.targets.documents.filter(token => actorUtils.hasAntimagic(token.actor));
+    if (blocked.length) await workflowUtils.removeTargets(workflow, blocked);
+}
+function removeAntimagicBonuses(process, roll, terms) {
+    const targets = process.workflow?.targets.documents ?? [];
+    if (!roll.parts || !targets.length || !targets.every(token => actorUtils.hasAntimagic(token.actor))) return;
+    roll.parts = roll.parts.filter(part => !terms.includes(part));
+}
 async function preambleComplete(workflow) {
+    await removeAntimagicTargets(workflow);
     let event = await new Events.WorkflowEvent(constants.workflowPasses.targeting, workflow).run();
     await refundAborted(workflow);
     if (event) return false;
@@ -42,6 +55,12 @@ function preRollAttack(config) {
     }
     const criticalRange = workflowUtils.getWorkflowProperty(config.workflow, 'attackCriticalRange');
     if (criticalRange) config.rolls[0].options.criticalSuccess = (config.rolls[0].options.criticalSuccess ?? 20) - criticalRange;
+}
+function postBuildAttack(process, roll) {
+    removeAntimagicBonuses(process, roll, ['@weaponMagic', '@ammoMagic']);
+}
+function postBuildDamage(process, roll) {
+    removeAntimagicBonuses(process, roll, ['@magicalBonus', '@ammoBonus']);
 }
 async function postAttackRoll(workflow) {
     await new Events.WorkflowEvent(constants.workflowPasses.attackRoll, workflow).run();
@@ -144,6 +163,8 @@ export default {
     preambleComplete,
     attackRollConfig,
     preRollAttack,
+    postBuildAttack,
+    postBuildDamage,
     postAttackRoll,
     checkHitTarget,
     hitsChecked,

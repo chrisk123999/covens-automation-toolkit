@@ -101,15 +101,15 @@ async function updateRegionEffects(token, currentRegions = []) {
     });
     if (effectIdsToDelete.length) {
         await documentUtils.deleteEmbeddedDocuments(token.actor, 'ActiveEffect', effectIdsToDelete);
-        Logging.addEntry('DEBUG', 'Deleting region effects for ' + token.name);
+        Logging.addEntry(Logging.DEBUG, 'Deleting region effects for ' + token.name);
     }
     if (effectsToUpdate.length) {
         await documentUtils.updateEmbeddedDocuments(token.actor, 'ActiveEffect', effectsToUpdate);
-        Logging.addEntry('DEBUG', 'Updating region effects for ' + token.name);
+        Logging.addEntry(Logging.DEBUG, 'Updating region effects for ' + token.name);
     }
     if (effectsToCreate.length) {
         await documentUtils.createEmbeddedDocuments(token.actor, 'ActiveEffect', effectsToCreate);
-        Logging.addEntry('DEBUG', 'Creating region effects for ' + token.name);
+        Logging.addEntry(Logging.DEBUG, 'Creating region effects for ' + token.name);
     }
 }
 async function regionEffects(region, isDelete = false) {
@@ -224,7 +224,7 @@ function regionTargetTest(region, sourceActivity, config) {
         && Auras.runFilter(filter, region, {...scope, target: token.actor, targetToken: token}, filterCaches.get(region), 'Region ' + region.name);
 }
 async function processRegionActivities(token, currentRegions, triggerType, {combatData, waypoints} = {}) {
-    Logging.addEntry('DEBUG', 'Processing region activities for pass ' + triggerType + ' for ' + token.name);
+    Logging.addEntry(Logging.DEBUG, 'Processing region activities for pass ' + triggerType + ' for ' + token.name);
     if (!currentRegions.length) return;
     const groupedRegions = getGroupedRegions(currentRegions);
     if (!Object.keys(groupedRegions).length) return;
@@ -267,7 +267,7 @@ async function processRegionActivities(token, currentRegions, triggerType, {comb
     if (regionsToUpdate.length) await documentUtils.updateEmbeddedDocuments(token.parent, 'Region', regionsToUpdate);
 }
 async function processMovedRegionActivities(region, tokens, triggerType) {
-    Logging.addEntry('DEBUG', 'Processing region activities for pass ' + triggerType + ' for ' + region.name);
+    Logging.addEntry(Logging.DEBUG, 'Processing region activities for pass ' + triggerType + ' for ' + region.name);
     if (!tokens.size) return;
     const activitiesConfig = region.flags.cat?.activities;
     if (!activitiesConfig?.length) return;

@@ -1,12 +1,12 @@
 import {Logging} from '../lib/_module.mjs';
 const fields = foundry.data.fields;
 class Scale {
-    constructor(source, rules, identifier, data, {classIdentifier} = {}) {
+    constructor(source, rules, identifier, data, itemKey) {
         this.source = source;
         this.rules = rules;
         this.identifier = identifier;
         this.data = data;
-        this.classIdentifier = classIdentifier;
+        this.itemKey = itemKey;
     }
     source;
     rules;
@@ -18,35 +18,39 @@ export class RegisteredScales {
         source: new fields.StringField({required: true, nullable: false}),
         rules: new fields.StringField({required: true, nullable: false}),
         identifier: new fields.StringField({required: true, nullable: false}),
-        classIdentifier: new fields.StringField({required: false, nullable: false}),
+        itemKey: new fields.StringField({required: true, nullable: false}),
         data: new fields.ObjectField({required: true, nullable: false})
         //data: new fields.SchemaField(dnd5e.dataModels.advancement.scaleValue.ScaleValueConfigurationData.defineSchema(), {required: true, nullable: false})
     });
     #multiScalesSchema = new fields.ArrayField(this.#scaleSchema);
     scales = new Map();
     sources = new Set();
-    getScaleByIdentifier(identifier, {rules = 'all', source = 'all', multiple = false, classIdentifier} = {}) {
-        const predicate = scale => (rules === 'all' || scale.rules === 'all' || scale.rules === rules) && (source === 'all' || scale.source === source) && (!classIdentifier || scale.classIdentifier === classIdentifier);
+    getScaleByIdentifier(identifier, {rules = 'all', source = 'all', multiple = false, itemKey} = {}) {
+        const predicate = scale => (rules === 'all' || scale.rules === 'all' || scale.rules === rules) && (source === 'all' || scale.source === source) && (!itemKey || scale.itemKey === itemKey);
         const list = this.scales.get(identifier) ?? [];
         return multiple ? list.filter(predicate) : list.find(predicate);
     }
     registerScale(data) {
+        if (data.classIdentifier) {
+            Logging.addEntry(Logging.WARNING, 'Scale.classIdentifier is deprecated. Use Scale.itemKey with a value shaped like `class:cleric`.');
+            data.itemKey = `class:${data.classIdentifier}`;
+        }
         const validationError = this.#scaleSchema.validate(data);
         if (validationError) {
-            Logging.addAutomationError(data, validationError.asError());
+            Logging.addRegistrationError(data, 'scale', validationError.asError());
             return false;
         }
-        const scale = new Scale(data.source, data.rules, data.identifier, data.data, {classIdentifier: data.classIdentifier});
+        const scale = new Scale(data.source, data.rules, data.identifier, data.data, data.itemKey);
         const list = this.scales.get(data.identifier);
         if (list) list.push(scale);
         else this.scales.set(data.identifier, [scale]);
         this.sources.add(data.source);
-        Logging.addEntry('DEBUG', 'Scale Registered: ' + data.identifier + ' from ' + data.source);
+        Logging.addEntry(Logging.DEBUG, 'Scale Registered: ' + data.identifier + ' from ' + data.source);
     }
     registerScales(data) {
         const validationError = this.#multiScalesSchema.validate(data);
         if (validationError) {
-            Logging.addAutomationError(data, validationError.asError());
+            Logging.addRegistrationError(data, 'scales', validationError.asError());
             return false;
         }
         return data.map(i => this.registerScale(i));
@@ -62,7 +66,7 @@ export class RegisteredScales {
         }
         if (i === 0) return;
         this.sources.delete(sourceId);
-        Logging.addEntry('DEBUG', 'All ' + i + ' scales unregistered from source: ' + sourceId);
+        Logging.addEntry(Logging.DEBUG, 'All ' + i + ' scales unregistered from source: ' + sourceId);
     }
 }
 export default {

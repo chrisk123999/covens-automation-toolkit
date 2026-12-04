@@ -267,6 +267,32 @@ function soundAvailable(file) {
     return file.includes('/') || Sequencer.Database.entryExists(file);
 }
 /**
+ * Pick the first Sequencer database path that exists. The path is returned as is, so Sequencer
+ * still picks a random variant when it has several.
+ * @param {...string} files      Sequencer database paths, most preferred first.
+ * @returns {string|undefined}   The first path in the database, or undefined if none are.
+ * @example
+ * const file = animationUtils.pickFile('jb2a.wall_of_force.horizontal.blue', 'jb2a.wall_of_force.horizontal.grey');
+ */
+function pickFile(...files) {
+    return files.find(file => Sequencer.Database.entryExists(file));
+}
+/**
+ * Resolve a file path or Sequencer database path to a file path. Comma-separated database paths use the first one
+ * that exists.
+ * @param {string} file          File path, or comma-separated Sequencer database paths.
+ * @returns {string|undefined}   The resolved file path, or undefined if none resolve.
+ * @example
+ * animationUtils.resolveFile('jb2a.arcane_hand.rock, jb2a.arcane_hand.green');
+ */
+function resolveFile(file) {
+    if (!file || file.includes('/')) return file || undefined;
+    if (!sequencerCheck()) return;
+    const path = pickFile(...file.split(',').map(part => part.trim()));
+    const resolved = path && Sequencer.Database.getEntry(path)?.file;
+    return Array.isArray(resolved) ? resolved[0] : resolved;
+}
+/**
  * Play an audio file or Sequencer database path for every connected client. Players with Enable Sound FX turned off
  * hear nothing.
  * @param {string} file             Audio file path or Sequencer database path.
@@ -314,6 +340,8 @@ export default {
     getModuleAnimationNotices,
     deferredToAABLFX,
     soundAvailable,
+    pickFile,
+    resolveFile,
     playSound,
     clearUnavailableSounds
 };

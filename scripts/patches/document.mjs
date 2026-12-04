@@ -12,10 +12,10 @@ async function deleteEmbeddedDocuments(wrapped, embeddedName, ids, operation = {
 }
 function patch(enabled) {
     if (enabled) {
-        Logging.addEntry('DEBUG', 'Patching: foundry.abstract.Document.prototype.deleteEmbeddedDocuments');
+        Logging.addEntry(Logging.DEBUG, 'Patching: foundry.abstract.Document.prototype.deleteEmbeddedDocuments');
         libWrapper.register('cat', 'foundry.abstract.Document.prototype.deleteEmbeddedDocuments', deleteEmbeddedDocuments, 'MIXED');
     } else {
-        Logging.addEntry('DEBUG', 'Unpatching: foundry.abstract.Document.prototype.deleteEmbeddedDocuments');
+        Logging.addEntry(Logging.DEBUG, 'Unpatching: foundry.abstract.Document.prototype.deleteEmbeddedDocuments');
         libWrapper.unregister('cat', 'foundry.abstract.Document.prototype.deleteEmbeddedDocuments');
     }
 }

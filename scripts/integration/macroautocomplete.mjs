@@ -338,7 +338,7 @@ function registerCAT({mergeCompletions, objectToCompletions, rebuildSignatureMap
     const members = objectToCompletions(globalThis.cat, 3);
     mergeCompletions(tree.cat, members);
     rebuildSignatureMap();
-    Logging.addEntry('DEBUG', `macro-autocomplete integration finished with ${Object.keys(members).length} members`);
+    Logging.addEntry(Logging.DEBUG, `macro-autocomplete integration finished with ${Object.keys(members).length} members`);
 }
 
 function inContext(config, context, docType) {
@@ -387,7 +387,7 @@ function inContext(config, context, docType) {
         completions[key] = alias(autocomplete, key, 'Not in scope for CAT embedded macros.');
     }
     autocomplete.setContextCompletions(codeMirror, completions /*, blockly */);
-    Logging.addEntry('DEBUG', `macro-autocomplete injected ${Object.keys(completions).length} contextual completions`);
+    Logging.addEntry(Logging.DEBUG, `macro-autocomplete injected ${Object.keys(completions).length} contextual completions`);
 }
 
 function dataForMacroEvent(event, pass) {

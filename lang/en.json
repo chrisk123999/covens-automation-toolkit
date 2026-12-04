@@ -830,6 +830,10 @@
                     }
                 },
                 "Animation": "Animation",
+                "GrappleDrag": {
+                    "Label": "Drag Grappled Creature",
+                    "Hint": "Moving drags the grappled creature along and costs extra movement. Off lets this creature move alone."
+                },
                 "NoAnimation": {
                     "Label": "Disable Animation",
                     "Hint": "Suppress effect apply/remove animations for this effect."
@@ -1305,6 +1309,10 @@
                 "Name": "Advanced Weapon Proficiency",
                 "Hint": "Characters need an Advanced Weapon Proficiency feat to use the mastery properties of Grim Hollow Advanced weapons."
             },
+            "GrappleDrag": {
+                "Name": "Drag Grappled Creatures",
+                "Hint": "A grappler's moves drag its grappled creature along and cost 1 extra foot per foot, unless the creature is two or more sizes smaller (or Tiny under the 2024 rules). Each grapple can turn dragging off in its CatKit."
+            },
             "ThirdPartyReactions": {
                 "Name": "Third-Party Reactions",
                 "Hint": "Prompt creatures to use reactions and bonuses on behalf of other creatures, such as Protection and Interception. When off, those prompts are skipped."
@@ -1423,7 +1431,8 @@
         "Teleport": {
             "Title": "Teleport",
             "WhichLevel": "Which level?",
-            "Current": "{name} (Current)"
+            "Current": "{name} (Current)",
+            "Antimagic": "{name} can't teleport into or out of an area of antimagic."
         },
         "Crosshairs": {
             "Invalid": "That space cannot be chosen.",
@@ -2121,6 +2130,44 @@
         "SoundVolume": {
             "Label": "Sound Volume",
             "Hint": "Volume of the sound."
+        },
+        "Animation": {
+            "Manual": {
+                "Label": "Manual",
+                "Hint": "Choose the animation files directly.",
+                "Cast": {
+                    "Label": "Cast Animation",
+                    "Hint": "Plays on the caster."
+                },
+                "Beam": {
+                    "Label": "Beam Animation",
+                    "Hint": "Plays from the caster to each target."
+                },
+                "Hit": {
+                    "Label": "Hit Effect Animation",
+                    "Hint": "Plays on each target that is hit."
+                },
+                "Token": {
+                    "Label": "Token Animation",
+                    "Hint": "Plays on each affected token."
+                },
+                "Area": {
+                    "Label": "Area Animation",
+                    "Hint": "Plays once over the whole area."
+                },
+                "Fill": {
+                    "Label": "Area Fill Animation",
+                    "Hint": "Loops inside the area until it is removed."
+                },
+                "WallStrip": {
+                    "Label": "Wall Strip Animation",
+                    "Hint": "Loops along each wall segment until the wall is removed."
+                },
+                "Aura": {
+                    "Label": "Aura Animation",
+                    "Hint": "Loops on the token while the effect lasts."
+                }
+            }
         }
     }
 }
