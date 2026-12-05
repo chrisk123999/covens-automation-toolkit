@@ -382,6 +382,11 @@ const REPORT_CHECKS = [
         }
     },
     {
+        id: 'modules.libWrapperPriorities',
+        section: 'modules',
+        run: () => game.modules.get('lib-wrapper')?.active ? {status: 'info', label: 'CAT.Troubleshooter.Groups.LibWrapper', detail: JSON.stringify(game.settings.get('lib-wrapper', 'module-priorities') ?? {})} : []
+    },
+    {
         id: 'importer.detected',
         section: 'importer',
         run: () => {

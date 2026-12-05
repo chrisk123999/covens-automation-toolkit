@@ -1578,7 +1578,8 @@
                 "Errors": "Errors",
                 "Versions": "Module Versions",
                 "Updates": "Module Updates",
-                "MissingCompendiums": "Missing Compendiums"
+                "MissingCompendiums": "Missing Compendiums",
+                "LibWrapper": "libWrapper Priorities"
             },
             "Status": {
                 "pass": "Pass",
