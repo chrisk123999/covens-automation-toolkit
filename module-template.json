@@ -44,7 +44,7 @@
                 "type":"system",
                 "compatibility":{
                     "minimum":"6.1.0",
-                    "verified":"6.1.1",
+                    "verified":"6.1.2",
                     "maximum":"6.999"
                 }
             }
@@ -54,14 +54,14 @@
                 "id":"midi-qol",
                 "type":"module",
                 "compatibility":{
-                    "minimum":"14.7.0"
+                    "minimum":"14.7.2"
                 }
             },
             {
                 "id":"dae",
                 "type":"module",
                 "compatibility":{
-                    "minimum":"14.6.10"
+                    "minimum":"14.6.11"
                 }
             },
             {
