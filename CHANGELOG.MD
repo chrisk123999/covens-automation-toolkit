@@ -1,5 +1,6 @@
 # 0.1.13 Release:
 ## Update Notes:
+- Improved logging for automation failures.
 - The troubleshooter checks that midi-qol warns or blocks when an Incapacitated actor acts.
 - An effect with `flags.cat.follow.mode` set to `ride` makes its owner's token ride on the leader.
 - New Check for Updates setting. Once a day, the GM gets a chat card with release notes when CAT or a module built on it has a new release. The troubleshooter lists available updates.
