@@ -143,7 +143,7 @@ export class Crosshairs extends foundry.canvas.placeables.Region {
     async draw() {
         if (!this.template) this.template = this.addChild(new PIXI.Graphics());
         if (this.controlIcon && this._currentIconStr !== this.icon) {
-            this.controlIcon.destroy();
+            this.controlIcon.destroy({children: true});
             this.controlIcon = null;
         }
         if (!this.controlIcon && this.drawIcon) {
@@ -322,7 +322,9 @@ export class Crosshairs extends foundry.canvas.placeables.Region {
         this._destroyed = true;
         this.clearHandlers();
         if (this.parent) this.parent.removeChild(this);
-        if (super.destroy) super.destroy(options);
+        this.controlIcon?.destroy({children: true});
+        this.controlIcon = null;
+        if (super.destroy) super.destroy({children: true, ...options});
     }
     computeShape() {
         const shapeData = this.document.shapes[0];

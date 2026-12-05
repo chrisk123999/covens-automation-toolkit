@@ -35,19 +35,24 @@ class CatEvent {
             this.scene = this.token.parent;
             this.regions = this.token.regions;
         }
-        this.distances = {};
+        this._distances = null;
+        if (this.token && this.scene) this.level = this.scene.levels.get(this.token.level);
+    }
+    get distances() {
+        if (this._distances !== null) return this._distances;
+        this._distances = {};
         if (this.token && this.scene) {
             const token = this.token;
             this.scene.tokens.forEach(t => {
                 let distance;
-                Object.defineProperty(this.distances, t.id, {
+                Object.defineProperty(this._distances, t.id, {
                     get: () => distance ??= tokenUtils.getDistance(token, t),
                     enumerable: true,
                     configurable: true
                 });
             });
-            this.level = this.scene.levels.get(this.token.level);
         }
+        return this._distances;
     }
     buildScriptFunction(script, scope) {
         const defaultScope = {
@@ -92,25 +97,78 @@ class CatEvent {
     }
     getActorTriggers(actor, pass, data, {token} = {}) {
         const triggers = [];
-        if (CatEvent.hasCatFlag(actor)) triggers.push(new this.trigger(actor, pass, data));
-        if (token && CatEvent.hasCatFlag(token)) triggers.push(new this.trigger(token, pass, data));
-        actor.items.forEach(item => {
-            if (CatEvent.hasCatFlag(item, this.trigger.type)) triggers.push(new this.trigger(item, pass, data));
-            item.effects.filter(effect => effect.type === 'enchantment' && effect.isAppliedEnchantment && effect.active && CatEvent.hasCatFlag(effect)).forEach(effect => {
-                triggers.push(new this.trigger(effect, pass, data));
-            });
-            item.system.activities?.contents?.filter(activity => CatEvent.hasCatFlag(activity)).forEach(activity => {
-                triggers.push(new this.trigger(activity, pass, data));
-            });
-        });
-        actorUtils.getEffects(actor).filter(effect => CatEvent.hasCatFlag(effect) && effect.active).forEach(effect => {
-            triggers.push(new this.trigger(effect, pass, data));
+        const resolveData = () => typeof data === 'function' ? data() : data;
+        if (this.trigger.hasMacros(actor, pass)) triggers.push(new this.trigger(actor, pass, resolveData()));
+        if (token && this.trigger.hasMacros(token, pass)) triggers.push(new this.trigger(token, pass, resolveData()));
+        const {documents, embedded} = CatEvent.actorDocuments(actor);
+        if (!constants.macros.hasPass(this.trigger.type, pass) && !embedded.get(this.trigger.type)?.has(pass)) return triggers;
+        documents.forEach(document => {
+            if (document.documentName === 'ActiveEffect' && (!document.active || (document.type === 'enchantment' && !document.isAppliedEnchantment))) return;
+            if (this.trigger.hasMacros(document, pass)) triggers.push(new this.trigger(document, pass, resolveData()));
         });
         return triggers;
     }
+    static #documentsVersion = 0;
+    static #candidatesVersion = 0;
+    static #actorVersions = new Map();
+    static #actorDocuments = new WeakMap();
+    static #tokenCandidates = new WeakMap();
+    static clearActorDocuments(document) {
+        let actor;
+        if (document?.documentName === 'Actor') actor = document;
+        else if (document?.documentName === 'ActiveEffect') actor = utils.effectUtils.getActor(document);
+        else actor = document?.actor;
+        if (!actor) {
+            if (['Item', 'ActiveEffect'].includes(document?.documentName)) return;
+            CatEvent.#documentsVersion++;
+            CatEvent.#candidatesVersion++;
+            return;
+        }
+        const bump = () => {
+            CatEvent.#candidatesVersion++;
+            CatEvent.#actorVersions.set(actor.id, (CatEvent.#actorVersions.get(actor.id) ?? 0) + 1);
+        };
+        bump();
+        if (!actor.isToken) queueMicrotask(bump);
+    }
+    static actorDocuments(actor) {
+        const cached = CatEvent.#actorDocuments.get(actor);
+        const actorVersion = CatEvent.#actorVersions.get(actor.id) ?? 0;
+        if (cached?.version === CatEvent.#documentsVersion && cached.actorVersion === actorVersion) return cached;
+        const flagged = document => !!(document.flags?.cat?.macros || document.flags?.cat?.embeddedMacros);
+        const documents = [];
+        actor.items.forEach(item => {
+            if (flagged(item) || (item.type === 'weapon' && item.system.mastery)) documents.push(item);
+            item.effects.forEach(effect => {
+                if (effect.type === 'enchantment' && flagged(effect)) documents.push(effect);
+            });
+            item.system.activities?.forEach(activity => {
+                if (flagged(activity)) documents.push(activity);
+            });
+        });
+        documents.push(...actorUtils.getEffects(actor).filter(flagged));
+        const embedded = new Map();
+        documents.flatMap(document => document.flags.cat?.embeddedMacros ?? []).forEach(macro => {
+            if (!embedded.has(macro.event)) embedded.set(macro.event, new Set());
+            embedded.get(macro.event).add(macro.pass);
+        });
+        const cache = {version: CatEvent.#documentsVersion, actorVersion, documents, embedded};
+        CatEvent.#actorDocuments.set(actor, cache);
+        return cache;
+    }
+    static tokenCandidates(scene, trigger, pass) {
+        let cached = CatEvent.#tokenCandidates.get(scene);
+        if (cached?.version !== CatEvent.#candidatesVersion || cached.macrosVersion !== constants.macros.version) {
+            cached = {version: CatEvent.#candidatesVersion, macrosVersion: constants.macros.version, passes: new Map()};
+            CatEvent.#tokenCandidates.set(scene, cached);
+        }
+        const key = trigger.type + '|' + pass;
+        if (!cached.passes.has(key)) cached.passes.set(key, scene.tokens.filter(token => token.actor && (trigger.hasMacros(token, pass) || trigger.hasMacros(token.actor, pass) || CatEvent.actorDocuments(token.actor).documents.some(document => trigger.hasMacros(document, pass)))));
+        return cached.passes.get(key);
+    }
     getGroupTriggers(group, pass, data) {
         const triggers = [];
-        if (CatEvent.hasCatFlag(group)) triggers.push(new this.trigger(group, pass, data));
+        if (this.trigger.hasMacros(group, pass)) triggers.push(new this.trigger(group, pass, data));
         group.system.creatures.forEach(actor => {
             triggers.push(...this.getActorTriggers(actor, pass, data));
         });
@@ -118,7 +176,7 @@ class CatEvent {
     }
     getEncounterTriggers(encounter, pass, data) {
         const triggers = [];
-        if (CatEvent.hasCatFlag(encounter)) triggers.push(new this.trigger(encounter, pass, data));
+        if (this.trigger.hasMacros(encounter, pass)) triggers.push(new this.trigger(encounter, pass, data));
         const creatures = encounter.system.members.uuids.map(uuid => {
             return fromUuidSync(uuid, {strict: false});
         }).filter(i => i);
@@ -129,7 +187,7 @@ class CatEvent {
     }
     getVehicleTriggers(vehicle, pass, data) {
         const triggers = [];
-        if (CatEvent.hasCatFlag(vehicle)) triggers.push(new this.trigger(vehicle, pass, data));
+        if (this.trigger.hasMacros(vehicle, pass)) triggers.push(new this.trigger(vehicle, pass, data));
         const creatures = [];
         creatures.push(...vehicle.system.crew.value.map(uuid => {
             return fromUuidSync(uuid, {strict: false});
@@ -162,27 +220,36 @@ class CatEvent {
         const actorTokens = this.actorTokens(tokens);
         tokens.forEach(token => {
             if (!token.actor) return;
-            const data = getData(token);
-            if (CatEvent.hasCatFlag(token)) triggers.push(new this.trigger(token, pass, data));
-            if (actorTokens.has(token)) triggers.push(...this.getActorTriggers(token.actor, pass, data));
+            let data;
+            const lazyData = () => data ??= getData(token);
+            if (this.trigger.hasMacros(token, pass)) triggers.push(new this.trigger(token, pass, lazyData()));
+            if (actorTokens.has(token)) triggers.push(...this.getActorTriggers(token.actor, pass, lazyData));
         });
         return triggers;
     }
     getSceneTriggers(scene, pass, data) {
         const triggers = [];
-        if (CatEvent.hasCatFlag(scene)) triggers.push(new this.trigger(scene, pass, data));
-        triggers.push(...this.getTokenTriggers(scene.tokens, pass, () => data));
+        if (this.trigger.hasMacros(scene, pass)) triggers.push(new this.trigger(scene, pass, data));
+        triggers.push(...this.getTokenTriggers(CatEvent.tokenCandidates(scene, this.trigger, pass), pass, () => data));
         return triggers;
     }
     nearbyData(data) {
-        return token => ({...data, targetToken: token, distances: this.distances, token: this.token});
+        const event = this;
+        return token => ({
+            ...data,
+            targetToken: token,
+            get distances() {
+                return event.distances;
+            },
+            token: this.token
+        });
     }
     getNearbyTriggers(scene, pass, data) {
-        return this.getTokenTriggers(scene.tokens, pass, this.nearbyData(data));
+        return this.getTokenTriggers(CatEvent.tokenCandidates(scene, this.trigger, pass), pass, this.nearbyData(data));
     }
     getLevelTriggers(level, pass, data) {
         const triggers = [];
-        if (CatEvent.hasCatFlag(level)) triggers.push(new this.trigger(level, pass, data));
+        if (this.trigger.hasMacros(level, pass)) triggers.push(new this.trigger(level, pass, data));
         triggers.push(...this.getTokenTriggers(level.parent.tokens.filter(token => token.level === level.id), pass, this.nearbyData(data)));
         return triggers;
     }
@@ -342,7 +409,7 @@ class CatEvent {
         }
     }
     _debugEvent() {
-        if (!game.settings.get('cat', 'displayDebugEventData')) return;
+        if (!Logging.debugSetting('displayDebugEventData')) return;
         let sample = this.sortedTriggers[0];
         if (!sample) {
             sample = this.appendData({

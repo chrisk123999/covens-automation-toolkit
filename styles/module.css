@@ -2975,6 +2975,7 @@ cat-multi-combobox {
     }
 
     .cat-hidden-activity-icon {
+        --cat-icon-size: 24px;
         display: flex;
         flex: 0 0 var(--cat-icon-size);
         justify-content: center;

@@ -36,10 +36,17 @@ function log(type, message, ...args) {
 function isVerbose(log) {
     return ['DEBUG', 'INFO'].includes(log.type);
 }
+let debugSettings = {};
+function refreshDebugSettings() {
+    debugSettings = {};
+}
+function debugSetting(key) {
+    return debugSettings[key] ??= game.settings.get('cat', key);
+}
 function addEntry(type = 'DEBUG', message, {force = false} = {}) {
     const entry = {type, message};
     logs.push(entry);
-    if (force || game.settings.get('cat', 'displayDebugLogs')) log(type, message);
+    if (force || debugSetting('displayDebugLogs')) log(type, message);
     if (logs.length > 100) logs.splice(Math.max(logs.findIndex(isVerbose), 0), 1);
     if (!isVerbose(entry)) Hooks.callAll('catLogEntry', entry);
 }
@@ -121,10 +128,10 @@ function addAttributeError(document, attribute, error) {
     log('ERROR', 'Validation error on attribute from document: ' +  key + '\n', error.message);
 }
 function group(label = 'Group', {force = false} = {}) {
-    if (force || game.settings.get('cat', 'displayDebugLogs')) log('GROUP', label);
+    if (force || debugSetting('displayDebugLogs')) log('GROUP', label);
 }
 function groupEnd({force = false} = {}) {
-    if (force || game.settings.get('cat', 'displayDebugLogs')) console.groupEnd();
+    if (force || debugSetting('displayDebugLogs')) console.groupEnd();
 }
 export default {
     logs,
@@ -134,6 +141,8 @@ export default {
     registrationErrors,
     embeddedMacroErrors,
     addEntry,
+    refreshDebugSettings,
+    debugSetting,
     isVerbose,
     logMacroException,
     addAttributeError,

@@ -5,6 +5,15 @@ class Trigger {
         if (this === Trigger) return null;
         throw new Error (`${this.name} must define a type!`);
     }
+    static hasMacros(document, pass) {
+        const flags = document.flags?.cat;
+        const type = this.type;
+        if (flags?.embeddedMacros?.some(macro => macro.event === type && macro.pass === pass)) return true;
+        if (!constants.macros.hasPass(type, pass)) return false;
+        if (flags?.macros?.[type]?.some(entry => constants.macros.getFnMacros(entry.source, entry.rules, entry.identifier, type, pass))) return true;
+        const mastery = constants.macros.getMasteryMacroData(document, type);
+        return !!mastery && !!constants.macros.getFnMacros(mastery.source, mastery.rules, mastery.identifier, type, pass);
+    }
     constructor(document, pass, data) {
         this.type = this.constructor.type;
         this.document = document;

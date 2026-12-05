@@ -1,7 +1,7 @@
 import * as events from './events/_module.mjs';
 import {activities, antimagic, chat, combat, contextmenu, credits, customMacros, effects, quickConditions, sounds, summon, targetRollModes, troubleshooter, updates, welcome} from './handlers/_module.mjs';
 import {animationModules, dae, ddbi, macroautocomplete, tidy5e, vae} from './integration/_modules.mjs';
-import {constants} from './lib/_module.mjs';
+import {constants, Events} from './lib/_module.mjs';
 import {dialogUtils, queryUtils} from './utilities/_module.mjs';
 export function readyHooks() {
     // Handlers
@@ -147,6 +147,22 @@ export function initHooks() {
     Hooks.on(constants.contextMenuHookNames.getSheetEffectContextOptions, contextmenu.appendDocumentOption);
     Hooks.on(constants.contextMenuHookNames.getSheetActivityContextOptions, contextmenu.appendActivityOption);
     // Handlers
+    ['createItem', 'deleteItem', 'createActiveEffect', 'deleteActiveEffect', 'createToken', 'deleteToken'].forEach(hook => Hooks.on(hook, Events.CatEvent.clearActorDocuments));
+    const catFlagsChanged = changes => !!changes?.flags && ('cat' in changes.flags || '-=cat' in changes.flags);
+    const activitiesChanged = activities => Object.entries(activities ?? {}).some(([key, activity]) => /^[-=]=/.test(key) || activity?.flags);
+    Hooks.on('updateItem', (item, changes) => {
+        if (catFlagsChanged(changes) || 'type' in changes || (changes.system && ('mastery' in changes.system || activitiesChanged(changes.system.activities)))) Events.CatEvent.clearActorDocuments(item);
+    });
+    Hooks.on('updateActiveEffect', (effect, changes) => {
+        if (catFlagsChanged(changes) || 'type' in changes) Events.CatEvent.clearActorDocuments(effect);
+    });
+    Hooks.on('updateToken', (token, changes) => {
+        const delta = changes.delta;
+        if ('actorId' in changes || 'actorLink' in changes || catFlagsChanged(changes) || (delta && ('items' in delta || 'effects' in delta || catFlagsChanged(delta)))) Events.CatEvent.clearActorDocuments(token);
+    });
+    Hooks.on('updateActor', (actor, changes) => {
+        if (catFlagsChanged(changes) || changes.system?.traits?.weaponProf) Events.CatEvent.clearActorDocuments(actor);
+    });
     Hooks.on(constants.miscHookNames.applyActiveEffect, effects.applyActiveEffect);
     Hooks.on(constants.miscHookNames.preCreateChatMessage, chat.npcCardDisposition);
     Hooks.on(constants.miscHookNames.renderChatMessageHTML, customMacros.renderWarningCard);

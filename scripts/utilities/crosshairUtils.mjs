@@ -200,7 +200,7 @@ async function aimCrosshair({token, maxRange, crosshairsConfig, centerpoint, dra
         result.elevation = getElevation ? elevation : origin.elevation;
         return result;
     } finally {
-        ghost?.destroy();
+        ghost?.destroy({texture: true});
         drawing?.destroy();
         await restoreWindows();
     }

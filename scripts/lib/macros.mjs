@@ -4,6 +4,8 @@ const fields = foundry.data.fields;
 export class RegisteredMacros {
     #macrosSchema;
     #multiMacrosSchema;
+    #passes;
+    version = 0;
     constructor() {
         this.fnMacros = new Map();
         this.overwriteMacros = new Map();
@@ -32,6 +34,18 @@ export class RegisteredMacros {
             fnMacro = this.overwriteMacros.get(allKey) ?? this.fnMacros.get(allKey);
         }
         return fnMacro;
+    }
+    hasPass(type, pass) {
+        if (!this.#passes) {
+            this.#passes = new Map();
+            [this.fnMacros, this.overwriteMacros].forEach(map => map.forEach(fnMacro => {
+                Object.entries(fnMacro.macros).forEach(([key, list]) => {
+                    if (!this.#passes.has(key)) this.#passes.set(key, new Set());
+                    list.forEach(macro => this.#passes.get(key).add(macro.pass));
+                });
+            }));
+        }
+        return !!this.#passes.get(type)?.has(pass);
     }
     getFnMacros(source, rules, identifier, type, pass) {
         const fnMacro = this.#getMacroByKey(source, identifier, rules);
@@ -77,7 +91,16 @@ export class RegisteredMacros {
         const fnMacro = new FnMacro(cleaned.source, cleaned.identifier, cleaned.rules, cleaned);
         const key = this.#makeMacroKey(cleaned.source, cleaned.identifier, cleaned.rules);
         fnMap.set(key, fnMacro);
+        this.#invalidate();
         return fnMacro;
+    }
+    #invalidate() {
+        this.#passes = undefined;
+        this.version++;
+    }
+    clearOverwrites() {
+        this.overwriteMacros.clear();
+        this.#invalidate();
     }
     registerFnMacros(data = [], overwrite = false) {
         const validationError = this.#multiMacrosSchema.validate(data);
