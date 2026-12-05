@@ -25,8 +25,11 @@ export class RegisteredScales {
     #multiScalesSchema = new fields.ArrayField(this.#scaleSchema);
     scales = new Map();
     sources = new Set();
+    static #compareScaleID(scale, {rules, source, itemKey}) {
+        return (rules === 'all' || scale.rules === 'all' || scale.rules === rules) && (source === 'all' || scale.source === source) && (!itemKey || scale.itemKey === itemKey);
+    }
     getScaleByIdentifier(identifier, {rules = 'all', source = 'all', multiple = false, itemKey} = {}) {
-        const predicate = scale => (rules === 'all' || scale.rules === 'all' || scale.rules === rules) && (source === 'all' || scale.source === source) && (!itemKey || scale.itemKey === itemKey);
+        const predicate = scale => RegisteredScales.#compareScaleID(scale, {rules, source, itemKey});
         const list = this.scales.get(identifier) ?? [];
         return multiple ? list.filter(predicate) : list.find(predicate);
     }
@@ -40,12 +43,15 @@ export class RegisteredScales {
             Logging.addRegistrationError(data, 'scale', validationError.asError());
             return false;
         }
-        const scale = new Scale(data.source, data.rules, data.identifier, data.data, data.itemKey);
         const list = this.scales.get(data.identifier);
+        const info = `${data.rules} ${data.identifier} from ${data.source} for ${data.itemKey}`;
+        if (list?.some(s => RegisteredScales.#compareScaleID(s, data)))
+            return Logging.addEntry(Logging.DEBUG, 'Duplicate Scale Skipped: ' + info);
+        const scale = new Scale(data.source, data.rules, data.identifier, data.data, data.itemKey);
         if (list) list.push(scale);
         else this.scales.set(data.identifier, [scale]);
         this.sources.add(data.source);
-        Logging.addEntry(Logging.DEBUG, 'Scale Registered: ' + data.identifier + ' from ' + data.source);
+        Logging.addEntry(Logging.DEBUG, 'Scale Registered: ' + info);
     }
     registerScales(data) {
         const validationError = this.#multiScalesSchema.validate(data);
