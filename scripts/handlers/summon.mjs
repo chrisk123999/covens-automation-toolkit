@@ -122,7 +122,10 @@ async function pickCompendiumActors(item, entry, rollData) {
         if (!choice) return [];
         ({cr: maxCR, count} = tiers[choice - 1]);
     }
-    if (!count) return [];
+    if (!count) {
+        Logging.addMacroWarning('cat', documentUtils.getIdentifier(item), `Summon skipped: the summon count resolved to 0. (item) ${item.uuid} (count) ${entry.count}`);
+        return [];
+    }
     const documents = await compendiumUtils.getFilteredActors({maxCR, creatureTypes: splitList(compendium.types), creatureSubtypes: splitList(compendium.subtypes), names: splitList(compendium.names)});
     if (!documents.length) {
         genericUtils.notify('CAT.Macros.Summon.NoMatching', {type: 'warn'});
@@ -184,7 +187,10 @@ async function createFromEntry(host, activity, entry, {rollData, castData, optio
 }
 async function pickBudget(item, entries, config, rollData) {
     const budget = resolveCount(config.budget, rollData);
-    if (!budget) return [];
+    if (!budget) {
+        Logging.addMacroWarning('cat', documentUtils.getIdentifier(item), `Summon skipped: the summon budget resolved to 0. (item) ${item.uuid} (budget) ${config.budget}`);
+        return [];
+    }
     const documents = await Promise.all(entries.map(async (entry, index) => {
         const actor = entry.sourceActorUuid ? await fromUuid(entry.sourceActorUuid) : undefined;
         return {id: 'entry' + index, name: _loc(entry.label || entry.name || '') || actor?.name || String(index + 1), img: animationUtils.resolveFile(entry.tokenImg) || entry.avatarImg || actor?.img || 'icons/svg/mystery-man.svg'};
@@ -214,7 +220,10 @@ async function create(host, activity, {profileId, options = {}, workflowOptions}
     if (commandIds.length) await itemUtils.unhideActivities(item, commandIds, {ids: true, favorite: config.favorite});
     await Promise.all(oldSummons.map(summon => summonUtils.deleteSummon(summon)));
     const token = activity.getUsageToken?.()?.document ?? actorUtils.getFirstToken(item.actor);
-    if (!token) return true;
+    if (!token) {
+        Logging.addMacroWarning('cat', documentUtils.getIdentifier(item), `Summon skipped placement: no token found for the summoner. (item) ${item.uuid}`);
+        return true;
+    }
     await summonUtils.placeSummons(summons, getRange(activity, config), {token});
     await followUp(host, config, 'create');
     return true;
@@ -250,8 +259,12 @@ async function followUp(host, config, timing) {
     const userId = queryUtils.firstOwner(item.actor, true);
     const baseLevel = item.system.level ?? 0;
     for (const summon of summonUtils.getSummonsBySource(host).filter(summon => summon.token)) {
-        const activity = item.system.activities.get(summon.actor.flags.cat?.followUpActivityId || config.followUpActivityId);
-        if (!activity) continue;
+        const activityId = summon.actor.flags.cat?.followUpActivityId || config.followUpActivityId;
+        const activity = item.system.activities.get(activityId);
+        if (!activity) {
+            if (activityId) Logging.addMacroWarning('cat', documentUtils.getIdentifier(item), `Summon skipped a follow-up activity that was not found. (item) ${item.uuid} (summon) ${summon.actor.uuid}`);
+            continue;
+        }
         const nearby = tokenUtils.findNearby(summon.token, config.followUpRange);
         const scaling = Math.max(0, (actorUtils.getSavedCastData(summon.actor)?.castLevel ?? baseLevel) - baseLevel);
         let targets = [];

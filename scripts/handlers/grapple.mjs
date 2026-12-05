@@ -1,4 +1,4 @@
-import {constants, Events} from '../lib/_module.mjs';
+import {constants, Events, Logging} from '../lib/_module.mjs';
 import {activityUtils, actorUtils, dataUtils, dialogUtils, documentUtils, effectUtils, genericUtils, rollUtils, tokenUtils, uiUtils, workflowUtils} from '../utilities/_module.mjs';
 function abilities(rules) {
     if (rules === '2014') return ['acr', 'ath'];
@@ -136,7 +136,7 @@ async function sizeCheck(sourceToken, targetToken, identifier, warning = true) {
 }
 async function grapple(sourceToken, targetToken, {activity, rules, flatDC = activity?.save?.dc.value, contest = true, checkSize = true, conditions = [], bonus = 0, escapeDisadvantage = false} = {}) {
     if (!sourceToken.actor || !targetToken.actor) return;
-    if (tokenUtils.getGrappled(sourceToken).some(token => token.id === targetToken.id)) return;
+    if (tokenUtils.getGrappled(sourceToken).some(token => token.id === targetToken.id)) return Logging.addMacroWarning('cat', 'grapple', `Grapple skipped: the target is already grappled by this creature. (source) ${sourceToken.uuid} (target) ${targetToken.uuid}`);
     if (checkSize) {
         if (!await sizeCheck(sourceToken, targetToken, 'grapple')) return;
     }
@@ -218,7 +218,10 @@ async function preGrappleEscape({workflow}) {
         data[token.id] = {dc: flag.dc, effect: e};
         grapplers.push(token);
     }
-    if (!grapplers.length) return true;
+    if (!grapplers.length) {
+        Logging.addMacroWarning('cat', 'grappleEscape', `Grapple Escape cancelled: no grappling creature found on the scene. (actor) ${workflow.actor.uuid}`);
+        return true;
+    }
     const choice = (await dialogUtils.selectTargetDialog(workflow.item.name, '', grapplers, {skipDeadAndUnconscious: false, tags}))?.result;
     if (!choice) return true;
     const selected = data[choice.id];
