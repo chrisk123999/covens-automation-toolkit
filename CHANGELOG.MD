@@ -10,6 +10,7 @@
 - New Disable Blinded and Invisible Visuals interface setting.
 ## Bug Fixes:
 - Moving a group actor's token no longer throws an error.
+- Summon name and image overrides apply again.
 ## API Update Notes:
 - Modules can set `flags.cat.kofi` and `flags.cat.patreon` on their manifest authors to show support links.
 
