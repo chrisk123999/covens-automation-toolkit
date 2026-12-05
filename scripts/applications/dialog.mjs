@@ -1018,7 +1018,7 @@ export default class DialogApp extends CatApp {
                 break;
             }
         }
-        if (ctx.input.onchange) changed ||= ctx.input.onchange(ctx);
+        if (ctx.input.onchange) changed = !!ctx.input.onchange(ctx) || changed;
         if (ctx.group.hasSubinputs && ctx.input.isChecked) {
             if (!changed) this.#openCollapsible(targetInput);
             else this.#queueOpenCollapsible(targetInput);

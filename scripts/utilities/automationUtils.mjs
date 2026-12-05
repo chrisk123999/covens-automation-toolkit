@@ -773,10 +773,11 @@ function collectScaleUpdates(item, automation, updates = []) {
         Logging.addEntry(Logging.WARNING, `subclassIdentifier is deprecated. Use Scale.itemKey with a value shaped like '${migratedKey}'.${warnData}`);
     }
     automation.scales.forEach(scaleData => {
-        const scale = constants.scales.getScaleByIdentifier(scaleData.identifier, {rules, source: scaleData.source});
-        if (!scale) return;
-        const classItem = resolveScaleHolder(item.actor, scaleData.itemKey || migratedKey);
-        if (!classItem) return;
+        const itemKey = scaleData.itemKey || migratedKey;
+        const scale = constants.scales.getScaleByIdentifier(scaleData.identifier, {rules, source: scaleData.source, itemKey});
+        if (!scale) return Logging.addEntry(Logging.WARNING, `Failed to locate an advancement scale.${warnData} (scale identifier) ${scaleData.identifier} (itemKey) ${itemKey}`);
+        const classItem = resolveScaleHolder(item.actor, itemKey);
+        if (!classItem) return Logging.addEntry(Logging.WARNING, `Failed to locate an advancement scale holder.${warnData} (itemKey) ${itemKey}`);
         const scaleValue = classItem.advancement.byType?.ScaleValue?.find(i => i.configuration.identifier === scale.identifier);
         if (scaleValue && scalesMatch(scale, scaleValue)) return;
         const classData = classItem.toObject();
