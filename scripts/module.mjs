@@ -40,9 +40,6 @@ Hooks.once('init', () => {
     };
     Hooks.callAll('catInit');
 });
-Hooks.once('setup', () => {
-    if (game.settings.get('cat', 'disableSpecialEffects')) CONFIG.specialStatusEffects.BLIND = CONFIG.specialStatusEffects.INVISIBLE = null;
-});
 Hooks.once('libWrapper.Ready', () => {
     patches.activityPatching.patch(true); //Early so initial sheet render is correct.
     patches.dataModelPatching.patch(true);

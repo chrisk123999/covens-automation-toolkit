@@ -107,12 +107,6 @@ const settings = {
         default: false,
         menu: 'interface'
     },
-    disableSpecialEffects: {
-        type: Boolean,
-        default: false,
-        menu: 'interface',
-        requiresReload: true
-    },
     dialogPosition: {
         type: String,
         default: 'center',

@@ -97,6 +97,7 @@ export function readyHooks() {
     // Item Events
     Hooks.on(constants.itemHookNames.preUpdateItem, events.itemEvents.preUpdateItem);
     Hooks.on(constants.itemHookNames.preCreateItem, events.itemEvents.preCreateItem);
+    Hooks.once(constants.auraHookNames.catReady, troubleshooter.resumeRecording);
     if (queryUtils.isTheGM()) {
         // Combat Events
         Hooks.on(constants.combatHookNames.preUpdateCombat, events.combatEvents.preUpdateCombat);

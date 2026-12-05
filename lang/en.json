@@ -1138,6 +1138,9 @@
                 "Label": "Configure Compendiums",
                 "Hint": "Specify where your fully prepared documents are stored."
             },
+            "SpellListJournals": {
+                "Name": "Spell Lists"
+            },
             "MonsterCompendiums": {
                 "Name": "Monsters",
                 "Hint": "Ready-to-use monsters with descriptions and automations, searched in order."
@@ -1175,10 +1178,6 @@
             "HideNames": {
                 "Name": "Hide Token Names",
                 "Hint": "When enabled, various dialogs will not show enemy token names."
-            },
-            "DisableSpecialEffects": {
-                "Name": "Disable Blinded and Invisible Visuals",
-                "Hint": "When enabled, the blinded and invisible conditions no longer change vision or token visibility on the canvas."
             },
             "UpdateCompanionInitiative": {
                 "Name": "Update Companion Initiative",
@@ -1539,6 +1538,15 @@
             "Empty": "Nothing to report.",
             "Copied": "Troubleshooter report copied to the clipboard.",
             "Discord": "Copy the report and open the Discord",
+            "Recording": {
+                "Legend": "Troubleshoot an Item",
+                "Hint": "Start recording, then reproduce the issue. Recording continues through a world reload. When you stop, a report is downloaded. Share it in the <a href=\"{discord}\" target=\"_blank\" rel=\"noopener\">Coven Discord</a>.",
+                "Start": "Start Recording",
+                "Active": "Recording, reproduce the issue now. {count} entries.",
+                "Stop": "Stop & Save",
+                "Saved": "Saved {filename}. Attach it to your support ticket.",
+                "Resumed": "CAT is still recording. Reproduce the issue, then press Stop & Save in the Troubleshooter."
+            },
             "Sections": {
                 "required": "Required Settings",
                 "info": "Info",
@@ -1605,7 +1613,7 @@
                 "Expected": "{value} → {fix}",
                 "ClientScope": "(client setting)",
                 "GmAutoDamage": "GM Auto Roll Damage",
-                "Outdated": "{version}: {minimum} or newer"
+                "NeededBy": "{version} (needed by {modules})"
             },
             "Card": {
                 "versions": "Some modules need a newer version of a module they depend on. Update them:",
@@ -1652,6 +1660,12 @@
                 "Token": "Controlled Token",
                 "Actor": "Actor",
                 "UserCount": "{count} users",
+                "ErrorStores": {
+                    "macroErrors": "Macro error",
+                    "embeddedMacroErrors": "Embedded macro error",
+                    "registrationErrors": "Registration error",
+                    "attributeErrors": "Attribute error"
+                },
                 "Importer": {
                     "Label": "Detected Importer",
                     "None": "None",

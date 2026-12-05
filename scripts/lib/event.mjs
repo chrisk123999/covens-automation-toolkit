@@ -306,7 +306,7 @@ class CatEvent {
         });
         sortedTriggers = sortedTriggers.sort((a, b) => a.priority - b.priority);
         const endTime = performance.now();
-        Logging.addEntry(Logging.DEBUG, 'Trigger Collection Time: ' + (endTime - startTime) + ' milliseconds');
+        this._collectionTime = endTime - startTime;
         this._sortedTriggers = sortedTriggers;
         return this._sortedTriggers;
     }
@@ -335,9 +335,9 @@ class CatEvent {
     }
     async run({canOverlap = false, multiResult = false} = {}) {
         if (!this.actor) return;
-        Logging.addEntry(Logging.DEBUG, 'Executing ' + this.name + ' event for pass ' + this.pass + ' for ' + this.actor.name);
         this.canOverlap = canOverlap;
         this.multiResult = multiResult;
+        this._logExecution(this.actor.name);
         this._debugEvent();
         const results = this.multiResult ? [] : undefined;
         for (let trigger of this.sortedTriggers) {
@@ -364,9 +364,9 @@ class CatEvent {
         return results;
     }
     runSync({canOverlap = false, multiResult = false} = {}) {
-        Logging.addEntry(Logging.DEBUG, 'Executing ' + this.name + ' event for pass ' + this.pass);
         this.canOverlap = canOverlap;
         this.multiResult = multiResult;
+        this._logExecution();
         this._debugEvent();
         const results = this.multiResult ? [] : undefined;
         for (let trigger of this.sortedTriggers) {
@@ -407,6 +407,10 @@ class CatEvent {
         } catch (error) {
             Logging.addEmbeddedMacroError(scope, error);
         }
+    }
+    _logExecution(target) {
+        const count = this.sortedTriggers.length;
+        Logging.addEntry(Logging.DEBUG, 'Executing ' + this.name + ' event for pass ' + this.pass + (target ? ' for ' + target : '') + ': ' + count + (count === 1 ? ' trigger' : ' triggers') + ' (' + this._collectionTime.toFixed(1) + ' ms)');
     }
     _debugEvent() {
         if (!Logging.debugSetting('displayDebugEventData')) return;
@@ -646,11 +650,7 @@ class RegionEvent extends CatEvent {
         return triggers;
     }
     async run() {
-        if (this.regions.length > 1) {
-            Logging.addEntry(Logging.DEBUG, 'Executing ' + this.name + ' event for pass ' + this.pass + ' for ' + this.regions.length + ' regions');
-        } else {
-            Logging.addEntry(Logging.DEBUG, 'Executing ' + this.name + ' event for pass ' + this.pass + ' for ' + this.regions[0].name);
-        }
+        this._logExecution(this.regions.length > 1 ? this.regions.length + ' regions' : this.regions[0].name);
         this._debugEvent();
         for (let trigger of this.sortedTriggers) {
             if (typeof trigger.macro === 'string') {

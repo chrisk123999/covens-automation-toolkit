@@ -13,9 +13,10 @@ const TROUBLESHOOTER = {
     },
     aseForkManifest: 'https://github.com/chrisk123999/animated-spell-effects-cartoon/releases/latest/download/module.json',
     errorStores: ['macroErrors', 'embeddedMacroErrors', 'registrationErrors', 'attributeErrors'],
-    permissions: ['ACTOR_CREATE', 'ITEM_CREATE', 'TOKEN_CREATE', 'TOKEN_DELETE', 'FILES_BROWSE', 'MESSAGE_WHISPER', 'MACRO_SCRIPT'],
+    permissions: ['ACTOR_CREATE', 'ITEM_CREATE', 'TOKEN_DELETE', 'FILES_BROWSE', 'MESSAGE_WHISPER', 'MACRO_SCRIPT'],
     collections: ['actors', 'items', 'scenes', 'tables', 'macros'],
-    midiSettings: ['autoCEEffects', 'attackPerTarget', 'allowActorUseMacro', 'allowUseMacro', 'autoRollAttack', 'autoFastForward', 'gmAutoAttack', 'gmAutoFastForward', 'autoRollDamage', 'gmAutoDamage', 'autoCheckHit', 'autoCheckSaves', 'confirmAttackDamage', 'waitForDamageApplication', 'autoCompleteWorkflow'],
+    midiSettings: ['allowActorUseMacro', 'allowUseMacro', 'autoRollAttack', 'autoFastForward', 'gmAutoAttack', 'gmAutoFastForward'],
+    midiGmLabels: {gmAutoAttack: 'autoRollAttack', gmAutoFastForward: 'autoFastForward'},
     requiredSettings: {
         'dnd5e': {
             allowPolymorphing: {fix: true},
@@ -100,11 +101,15 @@ function settingsDump(namespace) {
         get group() {
             return moduleName(namespace);
         },
-        run: () => [...game.settings.settings.values()].filter(setting => setting.namespace === namespace && (setting.config || setting.menu)).map(setting => ({
-            status: 'info',
-            label: setting.name ? _loc(setting.name) : setting.key,
-            detail: formatValue(game.settings.get(namespace, setting.key))
-        }))
+        run: () => [...game.settings.settings.values()].filter(setting => setting.namespace === namespace && (setting.config || setting.menu) && !(setting.key in (TROUBLESHOOTER.requiredSettings[namespace] ?? {}))).map(setting => {
+            const value = game.settings.get(namespace, setting.key);
+            return {
+                status: 'info',
+                label: setting.name ? _loc(setting.name) : setting.key,
+                detail: formatValue(value),
+                reportHidden: foundry.utils.equals(value?.toObject?.() ?? value, setting.default)
+            };
+        })
     };
 }
 function settingCheck({module, key, fix, expected = value => value === fix, label, skip, also = {}}) {
@@ -187,11 +192,15 @@ const VERSIONS_CHECK = {
     id: 'required.versions',
     section: 'required',
     group: 'CAT.Troubleshooter.Groups.Versions',
-    run: () => versionRequirements().filter(({module, outdated}) => module.active || outdated).map(({module, id, minimum, version, outdated}) => ({
-        status: outdated ? 'fail' : 'pass',
-        label: `${module.title}: ${moduleName(id)}`,
-        detail: outdated ? _loc('CAT.Troubleshooter.Required.Outdated', {version, minimum}) : version
-    }))
+    run: () => Object.entries(Object.groupBy(versionRequirements().filter(({module, outdated}) => module.active || outdated), requirement => requirement.id)).map(([id, requirements]) => {
+        const outdated = requirements.some(requirement => requirement.outdated);
+        const neededBy = requirements.map(({module, minimum}) => `${module.title} ${minimum}+`).join(', ');
+        return {
+            status: outdated ? 'fail' : 'pass',
+            label: moduleName(id),
+            detail: _loc('CAT.Troubleshooter.Required.NeededBy', {version: requirements[0].version, modules: neededBy})
+        };
+    })
 };
 const COMPENDIUM_SETTINGS = ['monsterCompendiums', 'itemCompendiums', 'spellCompendiums', 'macroCompendiums'];
 const MISSING_COMPENDIUMS_CHECK = {
@@ -242,7 +251,7 @@ const REPORT_CHECKS = [
                     detail: moduleDetail(module) + (module?.manifest === TROUBLESHOOTER.aseForkManifest ? ` (${_loc('CAT.Troubleshooter.Report.ASEFork')})` : ''),
                     tags,
                     faded: !module?.active,
-                    reportHidden: TROUBLESHOOTER.modules.scruvy.includes(id),
+                    reportHidden: TROUBLESHOOTER.modules.scruvy.includes(id) || (!tags.length && !module.active),
                     order: id === 'cat' ? -1 : 0
                 };
             }), row => row.group);
@@ -317,13 +326,14 @@ const REPORT_CHECKS = [
         },
         run: () => {
             const config = game.settings.get('midi-qol', 'ConfigSettings');
-            return [
-                {status: 'info', label: _loc(game.settings.settings.get('midi-qol.EnableWorkflow').name), detail: formatValue(game.settings.get('midi-qol', 'EnableWorkflow'))},
-                ...TROUBLESHOOTER.midiSettings.map(key => {
-                    const label = `midi-qol.${key.capitalize()}.Name`;
-                    return {status: 'info', label: game.i18n.has(label) ? _loc(label) : `ConfigSettings.${key}`, detail: formatValue(config[key])};
-                })
-            ];
+            return TROUBLESHOOTER.midiSettings.map(key => {
+                const gmLabel = TROUBLESHOOTER.midiGmLabels[key];
+                return {
+                    status: 'info',
+                    label: _loc(`midi-qol.${(gmLabel ?? key).capitalize()}.Name`) + (gmLabel ? ` (${_loc('USER.RoleGamemaster')})` : ''),
+                    detail: formatValue(config[key])
+                };
+            });
         }
     },
     {
@@ -339,7 +349,6 @@ const REPORT_CHECKS = [
                 report('GridType', foundry.utils.invertObject(CONST.GRID_TYPES)[scene.grid.type]),
                 report('GridUnits', scene.grid.units),
                 report('GridDistance', scene.grid.distance),
-                ...['metricLengthUnits', 'metricVolumeUnits', 'metricWeightUnits'].map(key => ({status: 'info', label: game.settings.settings.get(`dnd5e.${key}`).name, detail: String(game.settings.get('dnd5e', key))})),
                 ...['walls', 'tokens', 'lights', 'regions', 'tiles'].map(name => ({status: 'info', label: scene[name].documentClass.metadata.labelPlural, detail: String(scene[name].size)})),
                 report('ActorlessTokens', tokens.filter(token => !token.actor).length),
                 ...linked.map(group => report('LinkedMultiple', `${group[0].actor.name} (${group.length})`))
@@ -387,7 +396,18 @@ const REPORT_CHECKS = [
         id: 'logs.errors',
         section: 'logs',
         group: 'CAT.Troubleshooter.Groups.Errors',
-        run: () => TROUBLESHOOTER.errorStores.flatMap(store => Object.entries(Logging[store]).map(([key, errors]) => ({status: 'info', label: `${store}: ${key}`, detail: `${errors.length}x ${errors.at(-1).message}`})))
+        run: () => TROUBLESHOOTER.errorStores.flatMap(store => Object.entries(Logging[store]).map(([key, errors]) => {
+            const document = key.includes('.') && fromUuidSync(key, {strict: false});
+            const name = document ? [document.parent?.name, document.name].filter(Boolean).join(': ') : key;
+            const error = errors.at(-1);
+            return {
+                status: 'info',
+                label: `${_loc(`CAT.Troubleshooter.Report.ErrorStores.${store}`)}: ${name}`,
+                detail: `${errors.length}x ${error.message}`,
+                stack: error.stack ?? error.message,
+                error
+            };
+        }))
     },
     {
         id: 'logs.recent',
@@ -479,6 +499,13 @@ async function startup() {
         });
     }
 }
+function resumeRecording() {
+    if (!Logging.getRecording() || Logging.getRecording().end) return;
+    const app = new applications.TroubleshooterApp();
+    app.tabGroups.sheet = 'logs';
+    app.render({force: true});
+    genericUtils.notify('CAT.Troubleshooter.Recording.Resumed');
+}
 function onRenderChatMessage(message, html) {
     const card = message.getFlag('cat', 'troubleshooter');
     if (!card) return;
@@ -489,5 +516,6 @@ function onRenderChatMessage(message, html) {
 export default {
     registerChecks,
     startup,
+    resumeRecording,
     onRenderChatMessage
 };

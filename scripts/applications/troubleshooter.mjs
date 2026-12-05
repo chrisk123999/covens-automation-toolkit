@@ -1,6 +1,7 @@
 import constants from '../lib/constants.mjs';
+import Logging from '../lib/logging.mjs';
 import Troubleshooter, {SECTIONS} from '../lib/troubleshooter.mjs';
-import {dialogUtils, documentUtils, genericUtils} from '../utilities/_module.mjs';
+import {automationUtils, dialogUtils, documentUtils, genericUtils} from '../utilities/_module.mjs';
 import CatApp from './cat-app.mjs';
 import WorldMedkit from './medkit/world.mjs';
 
@@ -17,10 +18,93 @@ const TRANSFERS = [
     {action: 'importSettings', label: 'CAT.Troubleshooter.Export.ImportSettings.Label', hint: 'CAT.Troubleshooter.Export.ImportSettings.Hint', button: 'CAT.Troubleshooter.Export.ImportSettingsButton', icon: 'fa-solid fa-file-import'}
 ];
 
+const BASE64 = Object.fromEntries([...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].map((char, index) => [char, index]));
+function decodeSegment(segment) {
+    const values = [];
+    let value = 0;
+    let shift = 0;
+    for (const char of segment) {
+        const digit = BASE64[char];
+        value += (digit & 31) << shift;
+        if (digit & 32) {
+            shift += 5;
+        } else {
+            values.push(value & 1 ? -(value >> 1) : value >> 1);
+            value = 0;
+            shift = 0;
+        }
+    }
+    return values;
+}
+function mapPosition(map, line, column) {
+    let source = 0;
+    let sourceLine = 0;
+    let found;
+    for (const [index, mappings] of map.mappings.split(';').slice(0, line).entries()) {
+        let generatedColumn = 0;
+        for (const segment of mappings.split(',')) {
+            if (!segment) continue;
+            const values = decodeSegment(segment);
+            generatedColumn += values[0];
+            if (values.length < 4) continue;
+            source += values[1];
+            sourceLine += values[2];
+            if (index === line - 1 && generatedColumn <= column - 1) found = {source, line: sourceLine + 1};
+        }
+    }
+    return found && {source: map.sources[found.source].replace(/^webpack:\/\/[^/]*\/\.\//, ''), line: found.line, content: map.sourcesContent?.[found.source]};
+}
+async function resolveFrame(url, line, column) {
+    if (!url.endsWith('.js')) {
+        const content = await fetch(url).then(response => response.ok ? response.text() : null).catch(() => null);
+        return content && {source: new URL(url).pathname, line, content};
+    }
+    if (!sourceMaps.has(url)) sourceMaps.set(url, fetch(url + '.map').then(response => response.ok ? response.json() : null).catch(() => null));
+    const map = await sourceMaps.get(url);
+    return map && mapPosition(map, line, column);
+}
+const sourceMaps = new Map();
+const errorSources = new WeakMap();
+function errorSource(error) {
+    if (!errorSources.has(error)) errorSources.set(error, findSource(error));
+    return errorSources.get(error);
+}
+function sourceLines(file, context = Infinity) {
+    const lines = file.content.split('\n');
+    const first = Math.max(file.line - 1 - context, 0);
+    const shown = lines.slice(first, file.line + context);
+    const width = String(first + shown.length).length;
+    return {
+        location: `${file.source}:${file.line}`,
+        lines: shown.map((text, index) => ({number: String(first + index + 1).padStart(width), text, error: first + index + 1 === file.line}))
+    };
+}
+function formatSource(file) {
+    const {location, lines} = sourceLines(file);
+    return [location, ...lines.map(({number, text, error}) => `${error ? '>>' : '  '} ${number} | ${text}`)].join('\n');
+}
+async function findSource(error) {
+    const frames = [...(error.stack ?? '').matchAll(/(https?:\/\/[^\s)]+|<anonymous>):(\d+):(\d+)/g)];
+    if (error.code) {
+        const frame = frames.find(([, url]) => url === '<anonymous>');
+        return {source: 'embedded macro', line: frame ? Number(frame[2]) - 2 : 0, content: error.code};
+    }
+    let fallback;
+    for (const [, url, line, column] of frames) {
+        if (!url.includes('/modules/') || url.includes('/modules/cat/scripts/lib/')) continue;
+        const file = await resolveFrame(url, Number(line), Number(column));
+        if (!file?.content) continue;
+        if (file.source.includes('/macros/')) return file;
+        fallback ??= file;
+    }
+    return fallback;
+}
+
 export default class TroubleshooterApp extends CatApp {
     #rows = [];
     #sections = {};
-    #logHook;
+    #hooks = [];
+    #renderLogs = foundry.utils.debounce(() => this.render({parts: ['logs']}), 250);
 
     static INITIAL_SIZE = {width: 700, height: 500};
 
@@ -36,7 +120,9 @@ export default class TroubleshooterApp extends CatApp {
             openDiscord: TroubleshooterApp.#openDiscord,
             openMassApply: TroubleshooterApp.#openMassApply,
             exportSettings: TroubleshooterApp.#exportSettings,
-            importSettings: TroubleshooterApp.#importSettings
+            importSettings: TroubleshooterApp.#importSettings,
+            startRecording: TroubleshooterApp.#startRecording,
+            stopRecording: TroubleshooterApp.#stopRecording
         }
     };
 
@@ -132,7 +218,7 @@ export default class TroubleshooterApp extends CatApp {
     _onRender(context, options) {
         super._onRender(context, options);
         if (!options.isFirstRender) return;
-        this.#logHook = Hooks.on('catLogEntry', () => this.render({parts: ['logs']}));
+        this.#hooks = ['catLogEntry', 'catRecordEntry'].map(hook => [hook, Hooks.on(hook, this.#renderLogs)]);
         this.element.addEventListener('change', event => {
             const key = event.target.dataset.setting;
             if (key) game.settings.set('cat', key, event.target.checked);
@@ -141,7 +227,7 @@ export default class TroubleshooterApp extends CatApp {
 
     _onClose(options) {
         super._onClose(options);
-        Hooks.off('catLogEntry', this.#logHook);
+        this.#hooks.forEach(([hook, id]) => Hooks.off(hook, id));
     }
 
     async _preparePartContext(partId, context) {
@@ -149,8 +235,17 @@ export default class TroubleshooterApp extends CatApp {
         const tab = partContext.tabs[partId];
         switch (partId) {
             case 'required':
-            case 'logs':
                 return {...partContext, tab, panels: [{label: tab.label, section: this.#sections[partId]}]};
+            case 'logs': {
+                const recording = Logging.getRecording();
+                const recorder = {active: !!recording && !recording.end, count: recording?.entries.length, discord: constants.DISCORD_URL};
+                const errorRows = this.#sections.logs.groups.flatMap(group => group.rows).filter(row => row.error);
+                await Promise.all(errorRows.map(async row => {
+                    const file = await errorSource(row.error);
+                    if (file) row.source = sourceLines(file, 2);
+                }));
+                return {...partContext, tab, recorder, panels: [{label: tab.label, section: this.#sections[partId]}]};
+            }
             case 'info': {
                 const subtabs = this._prepareTabs('info');
                 return {...partContext, tab, subtabs, panels: INFO_SECTIONS.map(id => ({tab: subtabs[id], label: subtabs[id].label, section: this.#sections[id]}))};
@@ -164,11 +259,65 @@ export default class TroubleshooterApp extends CatApp {
         return partContext;
     }
 
-    get #reportText() {
-        return [_loc('CAT.Troubleshooter.Title'), ...SECTIONS.flatMap(id => this.#sections[id].groups.map(group => ({...group, id}))).map(group => [
-            `== ${[_loc(`CAT.Troubleshooter.Sections.${group.id}`), group.label].filter(Boolean).join(' - ')} ==`,
-            ...group.rows.filter(row => !row.reportHidden).map(row => `[${row.status.toUpperCase()}] ${row.label}${row.tags?.length ? ` [${row.tags.map(tag => tag.label).join(', ')}]` : ''}${row.detail ? ': ' + row.detail : ''}`)
-        ].join('\n'))].join('\n\n');
+    async #reportText() {
+        const groups = SECTIONS.flatMap(id => this.#sections[id].groups.map(group => ({...group, id}))).map(group => {
+            const rows = group.rows.filter(row => !row.reportHidden);
+            if (!rows.length) return '';
+            const suffix = group.id === 'settings' && group.rows.some(row => row.reportHidden) ? ` (changed from default)` : '';
+            return [
+                `== ${[_loc(`CAT.Troubleshooter.Sections.${group.id}`), group.label].filter(Boolean).join(' - ')}${suffix} ==`,
+                ...rows.map(row => {
+                    const line = `${row.status === 'info' ? '' : `[${row.status.toUpperCase()}] `}${row.label}${row.tags?.length ? ` [${row.tags.map(tag => tag.label).join(', ')}]` : ''}${row.detail ? ': ' + row.detail : ''}`;
+                    return row.stack ? line + '\n' + row.stack.replace(/^/gm, '    ') : line;
+                })
+            ].join('\n');
+        });
+        const recording = await this.#recordingText();
+        const macros = await TroubleshooterApp.#macroText();
+        const title = ['CAT Troubleshooter', recording && 'Recording', macros && 'Macro Export'].filter(Boolean).join(' + ');
+        return [title, ...groups, recording, macros].filter(Boolean).join('\n\n');
+    }
+
+    static async #macroText() {
+        const macros = await Promise.all(['macroErrors', 'embeddedMacroErrors'].flatMap(store => Object.entries(Logging[store])).map(async ([key, errors]) => {
+            const file = await errorSource(errors.at(-1));
+            if (!file) return;
+            const document = key.includes('.') && fromUuidSync(key, {strict: false});
+            const name = document ? `${[document.parent?.name, document.name].filter(Boolean).join(': ')} (${key})` : key;
+            return `--- ${name} ---\n${formatSource(file)}`;
+        }));
+        const found = macros.filter(Boolean);
+        return found.length ? ['== Macro Export ==', ...found].join('\n\n') : '';
+    }
+
+    async #recordingText() {
+        const recording = Logging.getRecording();
+        if (!recording?.end) return '';
+        const time = timestamp => new Date(timestamp).toLocaleTimeString();
+        const items = await Promise.all(recording.items.map(uuid => TroubleshooterApp.#usedItemText(uuid)));
+        return [
+            `== Recording (${new Date(recording.start).toLocaleDateString()} ${time(recording.start)} - ${time(recording.end)}) ==`,
+            ...items,
+            ...recording.entries.map(entry => `${time(entry.time)} [${entry.type}] ${entry.message}`)
+        ].join('\n');
+    }
+
+    static async #usedItemText(uuid) {
+        const item = await fromUuid(uuid);
+        if (!item) return `Used: ${uuid}`;
+        const automation = automationUtils.getCurrentAutomation(item);
+        const status = Object.keys(constants.automationStatus).find(key => constants.automationStatus[key] === automationUtils.getAutomationStatus(item));
+        const issues = await automationUtils.getDataIssues(item);
+        const embedded = item.flags.cat?.embeddedMacros?.length;
+        const generics = Object.values(automationUtils.getAllGenericConfigs(item)).flatMap(Object.keys);
+        return [
+            `Used: ${item.actor ? item.actor.name + ': ' : ''}${item.name} (${uuid})`,
+            `    Status: ${status}`,
+            automation && `    ${automationUtils.getSourceName(automation.source)} ${automation.identifier} ${documentUtils.getVersion(item) ?? '-'} / ${automation.version} [${automation.rules}]`,
+            issues.length && `    Differs from source: ${issues.join(', ')}`,
+            embedded && `    Embedded macros: ${embedded}`,
+            generics.length && `    Generic features: ${generics.join(', ')}`
+        ].filter(Boolean).join('\n');
     }
 
     /** @this {TroubleshooterApp} */
@@ -202,14 +351,29 @@ export default class TroubleshooterApp extends CatApp {
         const selection = await dialogUtils.confirm('CAT.Troubleshooter.Save.Title', content, {buttons: 'okCancel', timer: false});
         Hooks.off('renderDialogApp', hook);
         if (!selection) return;
-        foundry.utils.saveDataToFile(this.#reportText, 'text/plain', `cat-troubleshooter-${genericUtils.dateStamp()}.txt`);
+        foundry.utils.saveDataToFile(await this.#reportText(), 'text/plain', `cat-troubleshooter-${genericUtils.dateStamp()}.txt`);
         if (attached) documentUtils.exportDocument(attached, {automation: true});
         genericUtils.notify('CAT.Troubleshooter.Save.Saved');
     }
 
     /** @this {TroubleshooterApp} */
+    static #startRecording() {
+        Logging.startRecording();
+        this.render({parts: ['logs']});
+    }
+
+    /** @this {TroubleshooterApp} */
+    static async #stopRecording() {
+        Logging.stopRecording();
+        this.render({parts: ['logs']});
+        const filename = `cat-troubleshooter-recording-${genericUtils.dateStamp()}.txt`;
+        foundry.utils.saveDataToFile(await this.#reportText(), 'text/plain', filename);
+        genericUtils.notify('CAT.Troubleshooter.Recording.Saved', {format: {filename}, permanent: true});
+    }
+
+    /** @this {TroubleshooterApp} */
     static async #openDiscord() {
-        await game.clipboard.copyPlainText(this.#reportText);
+        await game.clipboard.copyPlainText(await this.#reportText());
         genericUtils.notify('CAT.Troubleshooter.Copied');
         this.element.ownerDocument.defaultView.open(constants.DISCORD_URL, '_blank');
     }
