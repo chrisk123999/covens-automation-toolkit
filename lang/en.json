@@ -1324,6 +1324,10 @@
                 "Name": "Drag Grappled Creatures",
                 "Hint": "A grappler's moves drag its grappled creature along and cost 1 extra foot per foot, unless the creature is two or more sizes smaller (or Tiny under the 2024 rules). Each grapple can turn dragging off in its CatKit."
             },
+            "DevilsSightSense": {
+                "Name": "Devil's Sight Sense",
+                "Hint": "Add Devil's Sight to the senses on actor sheets. A creature with it sees through magical darkness."
+            },
             "ThirdPartyReactions": {
                 "Name": "Third-Party Reactions",
                 "Hint": "Prompt creatures to use reactions and bonuses on behalf of other creatures, such as Protection and Interception. When off, those prompts are skipped."

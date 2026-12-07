@@ -608,13 +608,15 @@ async function updateItems(entries, {skipEvent, massApply = false, onProgress} =
     }))).filter(Boolean);
     const options = {recursive: false, diff: false};
     for (const [key, group] of Map.groupBy(prepared, entry => entry.item.actor ?? entry.item.pack ?? null)) {
-        const updates = group.map(entry => entry.documentData);
         if (key instanceof Actor) {
-            await documentUtils.updateEmbeddedDocuments(key, 'Item', updates, options);
+            const {cached = [], direct = []} = Object.groupBy(group, entry => entry.item.flags.dnd5e?.cachedFor ? 'cached' : 'direct');
+            await documentUtils.updateEmbeddedDocuments(key, 'Item', direct.map(entry => entry.documentData), options);
+            const remaining = cached.filter(entry => !isReplaced(entry.item));
+            if (remaining.length) await documentUtils.updateEmbeddedDocuments(key, 'Item', remaining.map(entry => entry.documentData), options);
             const scaleUpdates = group.filter(entry => !isReplaced(entry.item)).reduce((all, entry) => collectScaleUpdates(entry.item, entry.automation, all), []);
             if (scaleUpdates.length) await documentUtils.updateEmbeddedDocuments(key, 'Item', scaleUpdates);
         } else {
-            await documentUtils.modifyBatch([{action: 'update', documentName: 'Item', pack: key ?? undefined, updates, ...options}]);
+            await documentUtils.modifyBatch([{action: 'update', documentName: 'Item', pack: key ?? undefined, updates: group.map(entry => entry.documentData), ...options}]);
         }
     }
     const updated = prepared.map(entry => entry.item);

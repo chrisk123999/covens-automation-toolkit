@@ -160,6 +160,12 @@ const settings = {
         default: true,
         menu: 'mechanics'
     },
+    devilsSightSense: {
+        type: Boolean,
+        default: true,
+        menu: 'mechanics',
+        requiresReload: true
+    },
     animationPriority: {
         type: String,
         default: 'cat',
