@@ -17,6 +17,7 @@
 - The Optional Bonus dialog only offers scaling when the activity can scale, so cantrips and activities without scaling no longer show it.
 - Rolls during a midi-qol workflow no longer log midi-qol's `Workflow.getWorkflow` deprecation warning.
 - Only the GM sees the quick outcome buttons on manual roll prompts.
+- Optional save, check and skill bonuses are offered again when a player's own client makes the roll.
 ## API Update Notes:
 - Modules can set `flags.cat.kofi` and `flags.cat.patreon` on their manifest authors to show support links.
 - New `tokenUtils.moveToken` moves a token along waypoints, asking a GM when the user lacks permission.

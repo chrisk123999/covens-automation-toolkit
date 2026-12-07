@@ -329,7 +329,8 @@ async function rollPreRoll(type, actor, data, session) {
 async function rollResult(type, actor, data, session) {
     const target = data.roll.options.target ?? 0;
     const fumble = type === 'save' && data.roll.isFumble && MidiQOL.checkRule('criticalSaves');
-    const predetermined = data.roll.options.minimum >= target || data.roll.options.maximum < target;
+    const {minimum, maximum} = data.roll.options;
+    const predetermined = (minimum && minimum >= target) || (maximum && maximum < target);
     let roll = await rollPhase(actor, data.roll, session, constants.bonusPhases.preResult, {prompt: !fumble && !predetermined, rollLabel: getRollLabel(type, data.config)});
     session.outcome = {isCritical: roll.isCritical, isFumble: roll.isFumble};
     if (!roll.isSuccess && !roll.isFailure) session.outcome.noDC = true;
