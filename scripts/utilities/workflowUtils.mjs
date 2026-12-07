@@ -556,6 +556,19 @@ function setWorkflowProperty(workflow, path, value) {
     genericUtils.setProperty(workflow, 'workflowOptions.cat.' + path, value);
 }
 /**
+ * The midi workflow a roll's `workflowId` points at. The id is either a usage card's uuid or, while the use is still
+ * running, the activity's uuid.
+ * @param {string} workflowId             Card uuid or activity uuid.
+ * @returns {MidiQOL.Workflow|undefined}  Undefined when no workflow matches.
+ * @example
+ * const workflow = workflowUtils.getWorkflow(roll.options.workflowId);
+ */
+function getWorkflow(workflowId) {
+    if (!workflowId) return;
+    if (/\.Activity\.[^.]+$/.test(workflowId)) return MidiQOL.Workflow.workflowFor(fromUuidSync(workflowId, {strict: false})) ?? [...MidiQOL.Workflow.workflows.values()].findLast(workflow => workflow?.activity?.uuid === workflowId);
+    return MidiQOL.Workflow.getWorkflow(workflowId);
+}
+/**
  * Read a value stored by {@link setWorkflowProperty}.
  * @param {MidiQOL.Workflow|object} workflow  Workflow in progress, or a roll config carrying `workflowOptions`.
  * @param {string} path                       Dot path below `workflowOptions.cat`.
@@ -602,7 +615,7 @@ function getMacroConditions(workflow) {
  */
 function getSaveSource(config) {
     const {workflowId, saveItemUuid, saveActivityUuid} = config.midiOptions ?? {};
-    const activity = getWorkflowProperty(config, 'activity') ?? (workflowId ? MidiQOL.Workflow.getWorkflow(workflowId)?.activity : undefined) ?? (saveActivityUuid ? fromUuidSync(saveActivityUuid, {strict: false}) : undefined);
+    const activity = getWorkflowProperty(config, 'activity') ?? getWorkflow(workflowId)?.activity ?? (saveActivityUuid ? fromUuidSync(saveActivityUuid, {strict: false}) : undefined);
     const item = activity?.item ?? (saveItemUuid ? fromUuidSync(saveItemUuid, {strict: false}) : undefined);
     const actor = item?.actor;
     if (!actor) return;
@@ -1185,6 +1198,7 @@ export default {
     refundUse,
     restoreActionEconomy,
     setWorkflowProperty,
+    getWorkflow,
     getWorkflowProperty,
     addMacroConditions,
     getMacroConditions,

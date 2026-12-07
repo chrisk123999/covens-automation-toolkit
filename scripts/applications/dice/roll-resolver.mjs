@@ -1,5 +1,5 @@
 import {constants} from '../../lib/_module.mjs';
-import {genericUtils, queryUtils} from '../../utilities/_module.mjs';
+import {genericUtils, queryUtils, workflowUtils} from '../../utilities/_module.mjs';
 import uiUtils from '../../utilities/uiUtils.mjs';
 import CatApp from '../cat-app.mjs';
 import PromptTimer from '../prompt-timer.mjs';
@@ -82,6 +82,7 @@ export default class CatRollResolver extends RollResolver {
     };
 
     get outcomes() {
+        if (!game.user.isGM) return [];
         const {rollType, flavor} = this.#rollContext();
         const type = (rollType ?? flavor ?? '').toLowerCase();
         const isTest = type.includes('sav') || ['skill', 'tool', 'abilityCheck', 'savingThrow', 'concentration', 'deathSave'].includes(this.#hook());
@@ -142,7 +143,7 @@ export default class CatRollResolver extends RollResolver {
         const key = this.roll.options?.workflowId;
         const Workflow = globalThis.MidiQOL?.Workflow;
         if (!key || !Workflow) return null;
-        const direct = Workflow.getWorkflow(key);
+        const direct = workflowUtils.getWorkflow(key);
         if (direct) return this.#cachedWorkflow = direct;
         const workflows = [...Workflow.workflows.values()].map(w => w instanceof WeakRef ? w.deref() : w).filter(Boolean);
         return this.#cachedWorkflow = workflows

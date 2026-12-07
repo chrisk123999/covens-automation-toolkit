@@ -9,11 +9,17 @@
 - The settings window and welcome cards list each CAT module's authors, with their Ko-fi and Patreon links.
 - New Summons settings: Update Companion Initiative and Group Summons With Owner.
 - New Disable Blinded and Invisible Visuals interface setting.
+- New Devil's Sight Sense setting in Mechanics.
 ## Bug Fixes:
 - Moving a group actor's token no longer throws an error.
 - Summon name and image overrides apply again.
+- Fixed Mass Apply errors on cached spells and unloaded encounter or vehicle members.
+- The Optional Bonus dialog only offers scaling when the activity can scale, so cantrips and activities without scaling no longer show it.
+- Rolls during a midi-qol workflow no longer log midi-qol's `Workflow.getWorkflow` deprecation warning.
+- Only the GM sees the quick outcome buttons on manual roll prompts.
 ## API Update Notes:
 - Modules can set `flags.cat.kofi` and `flags.cat.patreon` on their manifest authors to show support links.
+- New `tokenUtils.moveToken` moves a token along waypoints, asking a GM when the user lacks permission.
 
 # 0.1.12 Release:
 ## Update Notes:

@@ -177,9 +177,7 @@ class CatEvent {
     getEncounterTriggers(encounter, pass, data) {
         const triggers = [];
         if (this.trigger.hasMacros(encounter, pass)) triggers.push(new this.trigger(encounter, pass, data));
-        const creatures = encounter.system.members.uuids.map(uuid => {
-            return fromUuidSync(uuid, {strict: false});
-        }).filter(i => i);
+        const creatures = encounter.system.members.uuids.map(uuid => fromUuidSync(uuid, {strict: false})).filter(actor => actor instanceof Actor);
         creatures.forEach(actor => {
             triggers.push(...this.getActorTriggers(actor, pass, data));
         });
@@ -188,16 +186,7 @@ class CatEvent {
     getVehicleTriggers(vehicle, pass, data) {
         const triggers = [];
         if (this.trigger.hasMacros(vehicle, pass)) triggers.push(new this.trigger(vehicle, pass, data));
-        const creatures = [];
-        creatures.push(...vehicle.system.crew.value.map(uuid => {
-            return fromUuidSync(uuid, {strict: false});
-        }).filter(i => i));
-        creatures.push(...vehicle.system.passengers.value.map(uuid => {
-            return fromUuidSync(uuid, {strict: false});
-        }).filter(i => i));
-        creatures.push(...vehicle.system.draft.value.map(uuid => {
-            return fromUuidSync(uuid, {strict: false});
-        }).filter(i => i));
+        const creatures = ['crew', 'passengers', 'draft'].flatMap(key => vehicle.system[key].value).map(uuid => fromUuidSync(uuid, {strict: false})).filter(actor => actor instanceof Actor);
         creatures.forEach(actor => {
             triggers.push(...this.getActorTriggers(actor, pass, data));
         });

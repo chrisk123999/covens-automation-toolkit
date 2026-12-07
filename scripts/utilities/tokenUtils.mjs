@@ -891,6 +891,7 @@ export default {
     findNearby,
     getLightLevel,
     teleportToken,
+    moveToken,
     displaceToken,
     swapTokens,
     slideToken,

@@ -29,7 +29,7 @@ Hooks.once('init', () => {
     handlers.movement.register();
     handlers.weapon.register();
     handlers.troubleshooter.registerChecks();
-    CONFIG.DND5E.senses.devilsSight = {label: 'CAT.Senses.DevilsSight', grantsSight: true};
+    if (game.settings.get('cat', 'devilsSightSense')) CONFIG.DND5E.senses.devilsSight = {label: 'CAT.Senses.DevilsSight', grantsSight: true};
     integration.dnd5e.registerActivityBehaviors();
     globalThis.cat = {
         api: buildApi(handlers),
