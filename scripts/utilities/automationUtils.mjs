@@ -551,8 +551,8 @@ function isReplaced(item) {
     const actor = item.parent;
     if (!(actor instanceof Actor)) return false;
     if (!actor.items.has(item.id)) return true;
-    if (!item.flags.dnd5e?.cachedFor) return false;
-    return item.system.linkedActivity?.spell?.uuid !== item._stats.compendiumSource;
+    if (!item.flags.dnd5e?.cachedFor || !item.system.linkedActivity) return false;
+    return item.system.linkedActivity.spell?.uuid !== item._stats.compendiumSource;
 }
 /**
  * Whether an image is a system or DDBI placeholder that an automation's own image may replace.
@@ -611,6 +611,9 @@ async function updateItems(entries, {skipEvent, massApply = false, onProgress} =
         if (key instanceof Actor) {
             const {cached = [], direct = []} = Object.groupBy(group, entry => entry.item.flags.dnd5e?.cachedFor ? 'cached' : 'direct');
             await documentUtils.updateEmbeddedDocuments(key, 'Item', direct.map(entry => entry.documentData), options);
+            const directIds = new Set(direct.map(entry => entry.item.id));
+            const orphanIds = key.items.filter(item => directIds.has(item.flags.dnd5e?.cachedFor?.split('.')[2]) && !item.system.linkedActivity).map(item => item.id);
+            if (orphanIds.length) await documentUtils.deleteEmbeddedDocuments(key, 'Item', orphanIds);
             const remaining = cached.filter(entry => !isReplaced(entry.item));
             if (remaining.length) await documentUtils.updateEmbeddedDocuments(key, 'Item', remaining.map(entry => entry.documentData), options);
             const scaleUpdates = group.filter(entry => !isReplaced(entry.item)).reduce((all, entry) => collectScaleUpdates(entry.item, entry.automation, all), []);

@@ -107,6 +107,11 @@ const settings = {
         default: false,
         menu: 'interface'
     },
+    displayNestedConditions: {
+        type: Boolean,
+        default: false,
+        menu: 'interface'
+    },
     dialogPosition: {
         type: String,
         default: 'center',
@@ -160,6 +165,16 @@ const settings = {
         default: true,
         menu: 'mechanics'
     },
+    heroicInspiration: {
+        type: Boolean,
+        default: false,
+        menu: 'mechanics'
+    },
+    legendaryActionsPrompt: {
+        type: Boolean,
+        default: false,
+        menu: 'mechanics'
+    },
     devilsSightSense: {
         type: Boolean,
         default: true,
@@ -176,6 +191,12 @@ const settings = {
             off: 'CAT.Settings.AnimationPriority.Off'
         },
         menu: 'animations'
+    },
+    automatedAnimationSounds: {
+        type: Boolean,
+        default: false,
+        menu: 'animations',
+        visibleWhen: {key: 'animationPriority', value: 'cat'}
     },
     soundEffects: {
         type: Boolean,

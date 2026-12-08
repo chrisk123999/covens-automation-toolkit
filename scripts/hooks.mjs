@@ -2,6 +2,7 @@ import * as events from './events/_module.mjs';
 import {activities, antimagic, chat, combat, contextmenu, credits, customMacros, effects, quickConditions, sounds, summon, targetRollModes, troubleshooter, updates, welcome} from './handlers/_module.mjs';
 import {animationModules, dae, ddbi, macroautocomplete, tidy5e, vae} from './integration/_modules.mjs';
 import {constants, Events} from './lib/_module.mjs';
+import {legendaryActions} from './mechanics/_module.mjs';
 import {dialogUtils, queryUtils} from './utilities/_module.mjs';
 export function readyHooks() {
     // Handlers
@@ -21,6 +22,7 @@ export function readyHooks() {
     Hooks.on(constants.miscHookNames.daeSetFieldData, dae.addFlags);
     Hooks.on(constants.miscHookNames.vaeCreateEffectButtons, vae.createEffectButton);
     Hooks.on(constants.miscHookNames.aaWorkflowStart, animationModules.workflowStart);
+    Hooks.on(constants.miscHookNames.aaPreDataSanitize, animationModules.preDataSanitize);
     Hooks.on(constants.miscHookNames.preUseActivity, animationModules.preUseActivity);
     Hooks.on('preCreateSequencerSound', sounds.preCreate);
     Hooks.on('createSequencerSound', sounds.started);
@@ -98,6 +100,7 @@ export function readyHooks() {
     Hooks.on(constants.itemHookNames.preUpdateItem, events.itemEvents.preUpdateItem);
     Hooks.on(constants.itemHookNames.preCreateItem, events.itemEvents.preCreateItem);
     Hooks.once(constants.auraHookNames.catReady, troubleshooter.resumeRecording);
+    Hooks.on(constants.combatHookNames.preUpdateCombat, legendaryActions.preUpdateCombat);
     if (queryUtils.isTheGM()) {
         // Combat Events
         Hooks.on(constants.combatHookNames.preUpdateCombat, events.combatEvents.preUpdateCombat);

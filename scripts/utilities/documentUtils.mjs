@@ -36,8 +36,9 @@ function getSource(document) {
     return document.flags.cat?.automation?.source;
 }
 /**
- * The identifier macros use to look this document up. Activities use their `identifier`, items use `system.identifier`,
- * and every other document uses the CAT identifier flag, falling back to its slugified name.
+ * The identifier macros use to look this document up. Activities use their `identifier`. Items use `system.identifier`,
+ * falling back to the system's identifier formatted from the name like `Item5e#identifier`. Every other document uses
+ * the CAT identifier flag, falling back to its slugified name.
  * @param {foundry.abstract.Document} document  Document to read from.
  * @param {object} [options]                    Additional options.
  * @param {string} [options.documentType]       Read the identifier as if the document were this type. Defaults to the
@@ -49,7 +50,7 @@ function getSource(document) {
 function getIdentifier(document, {documentType = document.documentName} = {}) {
     switch (documentType) {
         case 'Activity': return document.identifier;
-        case 'Item': return document.system.identifier;
+        case 'Item': return document.system.identifier || dnd5e.utils.formatIdentifier(document.name);
         default: return document.flags.cat?.identifier ?? document.name.slugify();
     }
 }

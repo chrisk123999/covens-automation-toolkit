@@ -1,6 +1,6 @@
 import {checkEvents, hitDieEvents, saveEvents, skillEvents, toolEvents} from '../events/_module.mjs';
 import {genericUtils, workflowUtils} from '../utilities/_module.mjs';
-import {optionalBonus} from '../mechanics/_module.mjs';
+import {heroicInspiration, optionalBonus} from '../mechanics/_module.mjs';
 import {Logging} from '../lib/_module.mjs';
 function overtimeRequest(event) {
     const element = event?.target instanceof HTMLElement ? event.target : undefined;
@@ -67,6 +67,7 @@ async function check(wrapped, config, dialog = {}, message = {}) {
     if (roll.options) genericUtils.mergeObject(roll.options, oldOptions);
     const bonusRoll = await checkEvents.bonus(this, {config, dialog, message, options, checkId, roll});
     if (bonusRoll instanceof Roll) roll = bonusRoll;
+    await heroicInspiration.roll(this, roll);
     if (roll.options) genericUtils.mergeObject(roll.options, oldOptions);
     if (message.create !== false) {
         messageData ??= {};
@@ -128,6 +129,7 @@ async function skill(wrapped, config, dialog = {}, message = {}) {
     if (roll.options) genericUtils.mergeObject(roll.options, oldOptions);
     const bonusRoll = await skillEvents.bonus(this, {config, dialog, message, options, skillId, roll});
     if (bonusRoll instanceof Roll) roll = bonusRoll;
+    await heroicInspiration.roll(this, roll);
     if (roll.options) genericUtils.mergeObject(roll.options, oldOptions);
     if (message.create !== false) {
         messageData ??= {};
@@ -189,6 +191,7 @@ async function save(wrapped, config, dialog = {}, message = {}) {
     if (roll.options) genericUtils.mergeObject(roll.options, oldOptions);
     const bonusRoll = await saveEvents.bonus(this, {config, dialog, message, options, saveId, roll});
     if (bonusRoll instanceof Roll) roll = bonusRoll;
+    await heroicInspiration.roll(this, roll);
     if (roll.options) genericUtils.mergeObject(roll.options, oldOptions);
     if (message.create !== false) {
         messageData ??= {};
@@ -239,6 +242,7 @@ async function tool(wrapped, config, dialog = {}, message = {}) {
     if (roll.options) genericUtils.mergeObject(roll.options, oldOptions);
     const bonusRoll = await toolEvents.bonus(this, {config, options, dialog, message, roll, toolId});
     if (bonusRoll instanceof Roll) roll = bonusRoll;
+    await heroicInspiration.roll(this, roll);
     if (roll.options) genericUtils.mergeObject(roll.options, oldOptions);
     if (message.create !== false) {
         messageData ??= {};

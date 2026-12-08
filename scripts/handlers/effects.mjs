@@ -37,6 +37,13 @@ async function removeConditions(effect) {
     });
     if (ids.length) return await documentUtils.deleteEmbeddedDocuments(parent, 'ActiveEffect', ids);
 }
+function nestedConditions(effect) {
+    if (!game.settings.get('cat', 'displayNestedConditions') || !(effect.parent instanceof Actor) || effect.statuses.size < 2) return;
+    const statusId = CONFIG.statusEffects.find(status => status._id === effect.id)?.id;
+    if (!statusId) return;
+    const nested = [...effect.statuses].filter(id => id !== statusId);
+    effect.updateSource({statuses: [statusId], 'flags.cat.conditions': [...(effect.flags.cat?.conditions ?? []), ...nested]});
+}
 function applyActiveEffect(actor, change, current, delta, changes) {
     if (['flags.cat.CR.', 'flags.cat.CV.', 'flags.cat.SR.', 'flags.cat.SV.', 'flags.cat.FR.', 'flags.cat.FV.', 'flags.cat.FF.', 'flags.cat.FI.'].some(key => change.key.startsWith(key))) {
         const existing = genericUtils.getProperty(actor, change.key);
@@ -303,6 +310,7 @@ function difficultTerrain(gridSpace, token, options, found) {
 }
 export default {
     addConditions,
+    nestedConditions,
     removeConditions,
     applyActiveEffect,
     noAnimation,

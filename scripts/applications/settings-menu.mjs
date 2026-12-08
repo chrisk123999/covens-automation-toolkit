@@ -66,6 +66,17 @@ export default class SettingsMenu extends MenuApp {
         context.tab = options?.tab ?? this.inputs[0]?.name;
         return context;
     }
+    _onRender(context, options) {
+        super._onRender(context, options);
+        this.#menuSettings.filter(s => s.visibleWhen).forEach(s => {
+            const control = this.element.querySelector(`[name="${s.visibleWhen.key}"]`);
+            const group = this.element.querySelector(`[name="${s.key}"]`)?.closest('.form-group');
+            if (!control || !group) return;
+            const toggle = () => group.hidden = control.value !== s.visibleWhen.value;
+            control.addEventListener('change', toggle);
+            toggle();
+        });
+    }
     submit(target) {
         if (target === 'true') this.#save = true;
     }
