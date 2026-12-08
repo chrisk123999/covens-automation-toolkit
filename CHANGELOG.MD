@@ -1,3 +1,27 @@
+# 0.1.13 Release:
+## Update Notes:
+- Improved logging for automation failures.
+- The troubleshooter checks that midi-qol warns or blocks when an Incapacitated actor acts.
+- An effect with `flags.cat.follow.mode` set to `ride` makes its owner's token ride on the leader.
+- New Check for Updates setting. Once a day, the GM gets a chat card with release notes when CAT or a module built on it has a new release. The troubleshooter lists available updates.
+- New Outdated Automations Card setting. When the world loads, the GM gets a chat card counting outdated automations, with a Mass Apply button.
+- The troubleshooter flags enabled compendium settings whose compendium no longer exists.
+- The settings window and welcome cards list each CAT module's authors, with their Ko-fi and Patreon links.
+- New Summons settings: Update Companion Initiative and Group Summons With Owner.
+- New Disable Blinded and Invisible Visuals interface setting.
+- New Devil's Sight Sense setting in Mechanics.
+## Bug Fixes:
+- Moving a group actor's token no longer throws an error.
+- Summon name and image overrides apply again.
+- Fixed Mass Apply errors on cached spells and unloaded encounter or vehicle members.
+- The Optional Bonus dialog only offers scaling when the activity can scale, so cantrips and activities without scaling no longer show it.
+- Rolls during a midi-qol workflow no longer log midi-qol's `Workflow.getWorkflow` deprecation warning.
+- Only the GM sees the quick outcome buttons on manual roll prompts.
+- Optional save, check and skill bonuses are offered again when a player's own client makes the roll.
+## API Update Notes:
+- Modules can set `flags.cat.kofi` and `flags.cat.patreon` on their manifest authors to show support links.
+- New `tokenUtils.moveToken` moves a token along waypoints, asking a GM when the user lacks permission.
+
 # 0.1.12 Release:
 ## Update Notes:
 - **BREAKING**: registered advancement scales now require `itemKey`, a replacement for `classIdentifier`. This expands support for scales to backgrounds, feats, and races.

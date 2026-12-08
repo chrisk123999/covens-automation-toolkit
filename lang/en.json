@@ -1138,6 +1138,9 @@
                 "Label": "Configure Compendiums",
                 "Hint": "Specify where your fully prepared documents are stored."
             },
+            "SpellListJournals": {
+                "Name": "Spell Lists"
+            },
             "MonsterCompendiums": {
                 "Name": "Monsters",
                 "Hint": "Ready-to-use monsters with descriptions and automations, searched in order."
@@ -1175,6 +1178,14 @@
             "HideNames": {
                 "Name": "Hide Token Names",
                 "Hint": "When enabled, various dialogs will not show enemy token names."
+            },
+            "UpdateCompanionInitiative": {
+                "Name": "Update Companion Initiative",
+                "Hint": "When a player character rolls initiative, creatures in the combat owned by the same player that have no initiative yet act right after it."
+            },
+            "GroupSummonsWithOwner": {
+                "Name": "Group Summons With Owner",
+                "Hint": "Summons that share their owner's initiative are grouped with the owner in the combat tracker."
             },
             "HideActivitiesOnActorSheet": {
                 "Name": "Hide Hidden Activities on Actor Sheets",
@@ -1313,9 +1324,21 @@
                 "Name": "Drag Grappled Creatures",
                 "Hint": "A grappler's moves drag its grappled creature along and cost 1 extra foot per foot, unless the creature is two or more sizes smaller (or Tiny under the 2024 rules). Each grapple can turn dragging off in its CatKit."
             },
+            "DevilsSightSense": {
+                "Name": "Devil's Sight Sense",
+                "Hint": "Add Devil's Sight to the senses on actor sheets. A creature with it sees through magical darkness."
+            },
             "ThirdPartyReactions": {
                 "Name": "Third-Party Reactions",
                 "Hint": "Prompt creatures to use reactions and bonuses on behalf of other creatures, such as Protection and Interception. When off, those prompts are skipped."
+            },
+            "CheckForUpdates": {
+                "Name": "Check for Updates",
+                "Hint": "Once a day, check GitHub for new releases of CAT and the modules that use it. The GM gets a chat card with the release notes when an update is available."
+            },
+            "OutdatedAutomationsCard": {
+                "Name": "Outdated Automations Card",
+                "Hint": "When the world loads, whisper the GM a chat card if world actors or items have outdated automations. The troubleshooter always lists them."
             }
         },
         "DAE": {
@@ -1519,6 +1542,15 @@
             "Empty": "Nothing to report.",
             "Copied": "Troubleshooter report copied to the clipboard.",
             "Discord": "Copy the report and open the Discord",
+            "Recording": {
+                "Legend": "Troubleshoot an Item",
+                "Hint": "Start recording, then reproduce the issue. Recording continues through a world reload. When you stop, a report is downloaded. Share it in the <a href=\"{discord}\" target=\"_blank\" rel=\"noopener\">Coven Discord</a>.",
+                "Start": "Start Recording",
+                "Active": "Recording, reproduce the issue now. {count} entries.",
+                "Stop": "Stop & Save",
+                "Saved": "Saved {filename}. Attach it to your support ticket.",
+                "Resumed": "CAT is still recording. Reproduce the issue, then press Stop & Save in the Troubleshooter."
+            },
             "Sections": {
                 "required": "Required Settings",
                 "info": "Info",
@@ -1548,7 +1580,10 @@
                 "Scene": "Scene",
                 "Game": "Game",
                 "Errors": "Errors",
-                "Versions": "Module Versions"
+                "Versions": "Module Versions",
+                "Updates": "Module Updates",
+                "MissingCompendiums": "Missing Compendiums",
+                "LibWrapper": "libWrapper Priorities"
             },
             "Status": {
                 "pass": "Pass",
@@ -1583,14 +1618,16 @@
                 "Expected": "{value} → {fix}",
                 "ClientScope": "(client setting)",
                 "GmAutoDamage": "GM Auto Roll Damage",
-                "Outdated": "{version}: {minimum} or newer"
+                "NeededBy": "{version} (needed by {modules})"
             },
             "Card": {
                 "versions": "Some modules need a newer version of a module they depend on. Update them:",
                 "settings": "Some settings CAT relies on are not set as expected:",
                 "modules": "Some active modules are defunct or conflict with CAT:",
                 "fix": "Fix",
-                "open": "Troubleshooter"
+                "open": "Troubleshooter",
+                "automations": "Some world actors and items have outdated automations:",
+                "massApply": "Mass Apply"
             },
             "Export": {
                 "Title": "Export Data",
@@ -1628,6 +1665,12 @@
                 "Token": "Controlled Token",
                 "Actor": "Actor",
                 "UserCount": "{count} users",
+                "ErrorStores": {
+                    "macroErrors": "Macro error",
+                    "embeddedMacroErrors": "Embedded macro error",
+                    "registrationErrors": "Registration error",
+                    "attributeErrors": "Attribute error"
+                },
                 "Importer": {
                     "Label": "Detected Importer",
                     "None": "None",
@@ -1635,7 +1678,8 @@
                 },
                 "Permissions": {
                     "Users": "Allowed: {allowed}; Denied: {denied}"
-                }
+                },
+                "NotSet": "Not set"
             }
         },
         "Summon": {
@@ -2168,6 +2212,17 @@
                     "Hint": "Loops on the token while the effect lasts."
                 }
             }
+        },
+        "Updates": {
+            "Title": "Coven's Automation Toolkit",
+            "Content": "New releases are available:",
+            "Available": "{current} → {version}",
+            "Notes": "Release Notes"
+        },
+        "Credits": {
+            "Title": "Credits",
+            "Kofi": "Ko-fi",
+            "Patreon": "Patreon"
         }
     }
 }

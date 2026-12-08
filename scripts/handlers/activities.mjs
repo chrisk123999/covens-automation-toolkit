@@ -12,7 +12,8 @@ function tidyActivitiesForPlay(item, data) {
 }
 const observedSheets = new WeakSet();
 function markRows(document, element, hide) {
-    let iconSize;
+    let sizeSource;
+    const icons = [];
     element.querySelectorAll('[data-activity-id]').forEach(row => {
         const item = document.documentName === 'Item' ? document : document.items?.get(row.closest('[data-item-id]')?.dataset.itemId);
         if (!item?.system.activities?.get(row.dataset.activityId)?.flags.cat?.hidden) return;
@@ -22,10 +23,16 @@ function markRows(document, element, hide) {
         const image = row.querySelector('.activity-name .item-image, .tidy-table-row-use-button .item-image');
         if (!image) return;
         const tooltip = _loc('CAT.MEDKIT.Activity.Hidden.Badge');
-        iconSize ??= getComputedStyle(image).width;
-        image.insertAdjacentHTML('afterend', `<i class="fa-solid fa-shield-cat cat-hidden-activity-icon" style="--cat-icon-size: ${iconSize};" data-tooltip="${tooltip}"></i>`);
+        sizeSource ??= image;
+        image.insertAdjacentHTML('afterend', `<i class="fa-solid fa-shield-cat cat-hidden-activity-icon" data-tooltip="${tooltip}"></i>`);
+        icons.push(image.nextElementSibling);
         image.closest('.tidy-table-row-use-button')?.setAttribute('data-tooltip', tooltip);
     });
+    if (!icons.length) return;
+    requestAnimationFrame(() => setTimeout(() => {
+        const size = getComputedStyle(sizeSource).width;
+        icons.forEach(icon => icon.style.setProperty('--cat-icon-size', size));
+    }));
 }
 function markHiddenActivities(app, element) {
     const document = app.document;

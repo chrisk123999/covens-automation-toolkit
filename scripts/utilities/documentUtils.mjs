@@ -23,7 +23,7 @@ function getRules(document, {documentType = document.documentName} = {}) {
     if (documentType !== 'Item') return document.flags.cat?.automation?.rules;
     const actor = document.actor;
     const monsterRules = actor?.type === 'npc' && !actor.isPolymorphed && document.flags?.ddbimporter ? actor.system.source?.rules : undefined;
-    return monsterRules || document.system.source.rules;
+    return monsterRules || document.system.source?.rules;
 }
 /**
  * The id of the module that registered this document's automation, read from the CAT automation flag.

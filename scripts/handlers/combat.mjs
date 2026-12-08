@@ -11,10 +11,15 @@ function renderCombatTracker(app, html, data) {
         const ownerActor = summonData.owner;
         if (ownerActor) {
             const ownerCombatant = app.viewed.getCombatantsByActor(ownerActor)[0];
-            if (ownerCombatant && ownerCombatant.initiative !== null) return; 
+            if (ownerCombatant && ownerCombatant.initiative !== null) return;
         }
         const rollButton = combatantRow.querySelector(".combatant-control[data-action='rollInitiative']");
-        if (rollButton) rollButton.remove(); 
+        if (rollButton) rollButton.remove();
+    });
+    html.querySelectorAll('.combatant-group[data-group-key*=":summons:"]').forEach(group => {
+        const owner = fromUuidSync(group.dataset.groupKey.split(':summons:')[1]);
+        const ownerCombatant = owner ? app.viewed.getCombatantsByActor(owner)[0] : undefined;
+        if (ownerCombatant) group.querySelector('.name').innerText = _loc('DND5E.COMBAT.Group.Title', {name: ownerCombatant.name});
     });
 }
 export default {

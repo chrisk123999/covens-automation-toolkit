@@ -22,7 +22,7 @@ async function cleave({workflow, hit: targets}) {
     const first = targets[0];
     const reach = itemUtils.getRange(workflow.item).reach ?? 5;
     const options = tokenUtils.findNearby(first, 5, {disposition: 'all', includeIncapacitated: false}).filter(nearby => nearby.id !== token.id && nearby.actor && tokenUtils.isEnemy(token, nearby) && tokenUtils.isWithinDistance(token, nearby, reach));
-    if (!options.length) return;
+    if (!options.length) return Logging.addMacroWarning('cat', 'cleave', `Cleave skipped: no second enemy within reach. (item) ${workflow.item.uuid} (target) ${first.uuid} (reach) ${reach}`);
     const selection = await dialogUtils.selectTargetDialog(itemUtils.getMasteryLabel('cleave'), _loc('CAT.WeaponMastery.CleavePrompt'), options, {buttons: 'okCancel'});
     const second = selection?.result;
     if (!second) return;
@@ -35,13 +35,17 @@ async function graze({workflow, missed: targets}) {
     if (!targets.length) return;
     const modifier = getModifier(workflow);
     const damageType = workflow.item.system.damage?.base?.types?.first();
-    if (modifier <= 0 || !damageType) return;
+    if (modifier <= 0) return Logging.addMacroWarning('cat', 'graze', `Graze skipped: no positive ability modifier. (item) ${workflow.item.uuid} (modifier) ${modifier}`);
+    if (!damageType) return Logging.addMacroWarning('cat', 'graze', `Graze skipped: the weapon has no damage type. (item) ${workflow.item.uuid}`);
     await workflowUtils.applyDamage(targets, modifier, damageType);
 }
 async function push({workflow, hit: targets}) {
     const scene = workflow.token.document.parent;
     for (const token of targets) {
-        if (actorUtils.getSize(token.actor) > CONFIG.DND5E.actorSizes.lg.numerical) continue;
+        if (actorUtils.getSize(token.actor) > CONFIG.DND5E.actorSizes.lg.numerical) {
+            Logging.addMacroWarning('cat', 'push', `Push skipped a target that is larger than Large. (item) ${workflow.item.uuid} (target) ${token.uuid}`);
+            continue;
+        }
         const distance = await dialogUtils.distanceDialog(itemUtils.getMasteryLabel('push'), _loc('CAT.WeaponMastery.PushPrompt', {target: token.name}), [5, 10], {none: _loc('CAT.WeaponMastery.NoPush'), scene});
         if (distance) await tokenUtils.slideToken(token, {sourceToken: workflow.token.document, distance});
     }
@@ -101,8 +105,10 @@ async function apply(workflow, mastery, hit, missed) {
         await builtInMasteries[mastery]({workflow, hit, missed});
         return;
     }
+    const registered = customMasteries.get(mastery) ?? registeredMasteries.get(mastery);
+    if (!registered) return Logging.addMacroWarning('cat', 'weaponMastery', `Weapon Mastery skipped: no handler is registered for this mastery. (item) ${workflow.item.uuid} (mastery) ${mastery}`);
     try {
-        await (customMasteries.get(mastery) ?? registeredMasteries.get(mastery))?.macro?.({workflow, hit, missed});
+        await registered.macro?.({workflow, hit, missed});
     } catch (error) {
         Logging.logMacroException({macroClass: {identifier: mastery, source: 'customMastery', rules: 'all'}}, error);
     }
@@ -110,7 +116,12 @@ async function apply(workflow, mastery, hit, missed) {
 function getMasteries(workflow) {
     if (workflow.item?.type !== 'weapon' || !workflow.attackRoll || !workflow.token || !actorUtils.isMasteryEnabled(workflow.actor)) return;
     const chosen = workflow.attackRoll.options?.mastery ?? (workflow.actor.type === 'character' ? undefined : workflow.item.system.mastery);
-    return chosen && itemUtils.canUseMastery(workflow.item, chosen) ? [chosen] : [];
+    if (!chosen) return [];
+    if (!itemUtils.canUseMastery(workflow.item, chosen)) {
+        Logging.addMacroWarning('cat', 'weaponMastery', `Weapon Mastery skipped: the chosen mastery cannot be used with this weapon. (item) ${workflow.item.uuid} (mastery) ${chosen}`);
+        return [];
+    }
+    return [chosen];
 }
 async function attackRollComplete(workflow) {
     if (!workflow.actor || !workflow.attackRoll) return;

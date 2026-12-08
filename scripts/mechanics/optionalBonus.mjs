@@ -1,5 +1,5 @@
 import {DialogApp, PhasedDialogApp} from '../applications/_module.mjs';
-import {constants, D20Bonus, DamageBonus, Events} from '../lib/_module.mjs';
+import {constants, D20Bonus, DamageBonus, Events, Logging} from '../lib/_module.mjs';
 import {actorUtils, dialogUtils, documentUtils, queryUtils, rollUtils, workflowUtils} from '../utilities/_module.mjs';
 
 const phaseLabels = {
@@ -66,7 +66,10 @@ class BonusSession {
             if (targetActor) bonus.targetActor = targetActor;
             if (type) bonus.type = type;
             if (bonus.targetActor && bonus.isThirdParty && !game.settings.get('cat', 'thirdPartyReactions')) continue;
-            if (isAntimagicBlocked(bonus, workflow)) continue;
+            if (isAntimagicBlocked(bonus, workflow)) {
+                Logging.addMacroWarning('cat', documentUtils.getIdentifier(bonus.document), `Optional Bonus skipped a magical bonus blocked by antimagic. (document) ${bonus.document.uuid}`);
+                continue;
+            }
             if (bonus.maxTargets > 0 && bonus.targetOptions.size === 1) bonus.maxTargets = 0;
             this.#bonuses.push(bonus);
         }
@@ -326,7 +329,8 @@ async function rollPreRoll(type, actor, data, session) {
 async function rollResult(type, actor, data, session) {
     const target = data.roll.options.target ?? 0;
     const fumble = type === 'save' && data.roll.isFumble && MidiQOL.checkRule('criticalSaves');
-    const predetermined = data.roll.options.minimum >= target || data.roll.options.maximum < target;
+    const {minimum, maximum} = data.roll.options;
+    const predetermined = (minimum && minimum >= target) || (maximum && maximum < target);
     let roll = await rollPhase(actor, data.roll, session, constants.bonusPhases.preResult, {prompt: !fumble && !predetermined, rollLabel: getRollLabel(type, data.config)});
     session.outcome = {isCritical: roll.isCritical, isFumble: roll.isFumble};
     if (!roll.isSuccess && !roll.isFailure) session.outcome.noDC = true;

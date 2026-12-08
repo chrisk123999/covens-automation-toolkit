@@ -608,13 +608,15 @@ async function updateItems(entries, {skipEvent, massApply = false, onProgress} =
     }))).filter(Boolean);
     const options = {recursive: false, diff: false};
     for (const [key, group] of Map.groupBy(prepared, entry => entry.item.actor ?? entry.item.pack ?? null)) {
-        const updates = group.map(entry => entry.documentData);
         if (key instanceof Actor) {
-            await documentUtils.updateEmbeddedDocuments(key, 'Item', updates, options);
+            const {cached = [], direct = []} = Object.groupBy(group, entry => entry.item.flags.dnd5e?.cachedFor ? 'cached' : 'direct');
+            await documentUtils.updateEmbeddedDocuments(key, 'Item', direct.map(entry => entry.documentData), options);
+            const remaining = cached.filter(entry => !isReplaced(entry.item));
+            if (remaining.length) await documentUtils.updateEmbeddedDocuments(key, 'Item', remaining.map(entry => entry.documentData), options);
             const scaleUpdates = group.filter(entry => !isReplaced(entry.item)).reduce((all, entry) => collectScaleUpdates(entry.item, entry.automation, all), []);
             if (scaleUpdates.length) await documentUtils.updateEmbeddedDocuments(key, 'Item', scaleUpdates);
         } else {
-            await documentUtils.modifyBatch([{action: 'update', documentName: 'Item', pack: key ?? undefined, updates, ...options}]);
+            await documentUtils.modifyBatch([{action: 'update', documentName: 'Item', pack: key ?? undefined, updates: group.map(entry => entry.documentData), ...options}]);
         }
     }
     const updated = prepared.map(entry => entry.item);
@@ -773,10 +775,11 @@ function collectScaleUpdates(item, automation, updates = []) {
         Logging.addEntry(Logging.WARNING, `subclassIdentifier is deprecated. Use Scale.itemKey with a value shaped like '${migratedKey}'.${warnData}`);
     }
     automation.scales.forEach(scaleData => {
-        const scale = constants.scales.getScaleByIdentifier(scaleData.identifier, {rules, source: scaleData.source});
-        if (!scale) return;
-        const classItem = resolveScaleHolder(item.actor, scaleData.itemKey || migratedKey);
-        if (!classItem) return;
+        const itemKey = scaleData.itemKey || migratedKey;
+        const scale = constants.scales.getScaleByIdentifier(scaleData.identifier, {rules, source: scaleData.source, itemKey});
+        if (!scale) return Logging.addEntry(Logging.WARNING, `Failed to locate an advancement scale.${warnData} (scale identifier) ${scaleData.identifier} (itemKey) ${itemKey}`);
+        const classItem = resolveScaleHolder(item.actor, itemKey);
+        if (!classItem) return Logging.addEntry(Logging.WARNING, `Failed to locate an advancement scale holder.${warnData} (itemKey) ${itemKey}`);
         const scaleValue = classItem.advancement.byType?.ScaleValue?.find(i => i.configuration.identifier === scale.identifier);
         if (scaleValue && scalesMatch(scale, scaleValue)) return;
         const classData = classItem.toObject();

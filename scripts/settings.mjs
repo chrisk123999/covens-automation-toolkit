@@ -1,6 +1,6 @@
 import {SettingsMenuBase, TroubleshooterApp} from './applications/_module.mjs';
 import {customMacros, devtools, items} from './handlers/_module.mjs';
-import {Auras} from './lib/_module.mjs';
+import {Auras, Logging} from './lib/_module.mjs';
 import {dicePatching} from './patches/_module.mjs';
 import {genericUtils} from './utilities/_module.mjs';
 
@@ -29,6 +29,10 @@ const permissionChoices = {
     3: 'USER.RoleAssistant',
     4: 'USER.RoleGamemaster'
 };
+function refreshDebugSettings() {
+    Logging.refreshDebugSettings();
+    devtools.refresh();
+}
 const settings = {
     windowPositions: {
         type: Object,
@@ -43,13 +47,13 @@ const settings = {
         type: Boolean,
         default: false,
         menu: 'devtools',
-        onChange: () => devtools.refresh()
+        onChange: refreshDebugSettings
     },
     displayDebugEventData: {
         type: Boolean,
         default: false,
         menu: 'devtools',
-        onChange: () => devtools.refresh()
+        onChange: refreshDebugSettings
     },
     fixDescriptionEnrichers: {
         type: Boolean,
@@ -155,6 +159,12 @@ const settings = {
         type: Boolean,
         default: true,
         menu: 'mechanics'
+    },
+    devilsSightSense: {
+        type: Boolean,
+        default: true,
+        menu: 'mechanics',
+        requiresReload: true
     },
     animationPriority: {
         type: String,
@@ -465,6 +475,32 @@ const settings = {
         choices: permissionChoices,
         menu: 'permissions'
     },
+    checkForUpdates: {
+        type: Boolean,
+        default: true,
+        menu: 'general'
+    },
+    updateCache: {
+        type: Object,
+        default: {},
+        scope: 'client'
+    },
+    outdatedAutomationsCard: {
+        type: Boolean,
+        default: true,
+        menu: 'general'
+    },
+    updateCompanionInitiative: {
+        type: Boolean,
+        default: false,
+        menu: 'summons'
+    },
+    groupSummonsWithOwner: {
+        type: Boolean,
+        default: false,
+        menu: 'summons',
+        requiresReload: true
+    },
     hideTroubleshooterWarnings: {
         type: Boolean,
         default: false,
@@ -506,8 +542,7 @@ const menus = {
         icon: 'fas fa-display'
     },
     manualRolls: {
-        icon: 'fas fa-calculator',
-        restricted: false
+        icon: 'fas fa-calculator'
     },
     mechanics: {
         icon: 'fas fa-dice'

@@ -544,8 +544,8 @@ cat-multi-combobox {
             min-width: 0;
             overflow: hidden;
             font-weight: 600;
-            white-space: nowrap;
             text-overflow: ellipsis;
+            white-space: nowrap;
 
             > i {
                 color: var(--cat-text-muted);
@@ -2756,12 +2756,50 @@ cat-multi-combobox {
     }
 
     &.cat-troubleshooter {
+        .cat-troubleshooter-recorder {
+            display: flex;
+            flex-direction: column;
+            gap: var(--cat-space-sm);
+
+            p {
+                margin: 0;
+            }
+
+            &.recording .fa-circle {
+                color: var(--cat-status-red);
+                animation: cat-recording-pulse 1.5s ease-in-out infinite;
+            }
+        }
+
         .embedded-list {
             margin: var(--cat-space-xs) 0;
 
             li {
+                &:has(> .stack) {
+                    flex-wrap: wrap;
+                }
+
                 > :is(.name, .meta) {
                     line-height: 1.5rem;
+                }
+
+                > .stack {
+                    flex: 1 0 100%;
+                    max-height: 12rem;
+                    margin: 0;
+                    overflow: auto;
+                    font-size: 0.7em;
+                    white-space: pre-wrap;
+                    user-select: text;
+
+                    &.source > span {
+                        display: block;
+
+                        &.error {
+                            color: var(--cat-status-red);
+                            background: color-mix(in srgb, var(--cat-status-red) 15%, transparent);
+                        }
+                    }
                 }
 
                 > .meta {
@@ -2975,6 +3013,7 @@ cat-multi-combobox {
     }
 
     .cat-hidden-activity-icon {
+        --cat-icon-size: 24px;
         display: flex;
         flex: 0 0 var(--cat-icon-size);
         justify-content: center;
@@ -3058,5 +3097,91 @@ cat-multi-combobox {
 @keyframes cat-timer-pulse {
     50% {
         outline-color: hsl(0deg 70% 50% / 20%);
+    }
+}
+
+.cat-updates-card {
+    text-align: left;
+
+    .cat-update {
+        margin: 0.5rem 0;
+        padding-top: 0.25rem;
+        border-top: 1px solid var(--color-border);
+
+        h3 {
+            margin: 0;
+            border: none;
+            font-size: var(--font-size-14);
+        }
+    }
+
+    .cat-update-version {
+        margin: 0.125rem 0 0.25rem;
+        font-weight: bold;
+    }
+
+    .cat-update-notes {
+        max-height: 20rem;
+        overflow-y: auto;
+        font-size: var(--font-size-12);
+
+        :is(h1, h2, h3, h4) {
+            margin: 0.5rem 0 0.25rem;
+            font-size: var(--font-size-13);
+        }
+
+        ul {
+            margin: 0.25rem 0;
+            padding-left: 1rem;
+        }
+    }
+}
+
+.cat-credits {
+    ul {
+        gap: 0.375rem;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        display: grid;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    li {
+        gap: 0.375rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        min-width: 0;
+        padding: 0.25rem 0.5rem;
+        border: 1px solid var(--color-border);
+        border-radius: 4px;
+        background: var(--color-cool-5-25, rgb(0 0 0 / 10%));
+
+        > :first-child {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    }
+
+    .cat-credits-links {
+        gap: 0.375rem;
+        display: flex;
+        flex-shrink: 0;
+    }
+
+    .cat-credits-link {
+        font-size: 0.9em;
+    }
+}
+
+.cat-welcome-card .cat-credits ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@keyframes cat-recording-pulse {
+    50% {
+        opacity: 0.3;
     }
 }

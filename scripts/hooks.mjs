@@ -1,12 +1,13 @@
 import * as events from './events/_module.mjs';
-import {activities, antimagic, chat, combat, contextmenu, customMacros, effects, quickConditions, sounds, summon, targetRollModes, troubleshooter, welcome} from './handlers/_module.mjs';
+import {activities, antimagic, chat, combat, contextmenu, credits, customMacros, effects, quickConditions, sounds, summon, targetRollModes, troubleshooter, updates, welcome} from './handlers/_module.mjs';
 import {animationModules, dae, ddbi, macroautocomplete, tidy5e, vae} from './integration/_modules.mjs';
-import {constants} from './lib/_module.mjs';
+import {constants, Events} from './lib/_module.mjs';
 import {dialogUtils, queryUtils} from './utilities/_module.mjs';
 export function readyHooks() {
     // Handlers
     Hooks.on(constants.miscHookNames.itemUseActivitySelect, activities.hiddenActivities);
     Hooks.on('dnd5e.determineOccupiedGridSpaceDifficult', effects.difficultTerrain);
+    Hooks.on('dnd5e.determineOccupiedGridSpaceBlocking', effects.ridingPartners);
     Hooks.on(constants.miscHookNames.preUseActivity, summon.preUseActivity);
     Hooks.on('dnd5e.preSummon', summon.preSummon);
     Hooks.on(constants.workflowHookNames.rollFinished, summon.rollFinished);
@@ -80,6 +81,7 @@ export function readyHooks() {
     Hooks.on(constants.workflowHookNames.regionPlaced, events.regionEvents.createWorkflowRegion);
     // Movement Events
     Hooks.on(constants.movementHookNames.moveToken, events.movementEvents.moveToken);
+    Hooks.on(constants.movementHookNames.preMoveToken, events.movementEvents.preMoveToken);
     // Token Events
     Hooks.on(constants.tokenHookNames.preDeleteToken, events.tokenEvents.preDeleteToken);
     Hooks.on(constants.tokenHookNames.preCreateToken, events.tokenEvents.preCreateToken);
@@ -95,6 +97,7 @@ export function readyHooks() {
     // Item Events
     Hooks.on(constants.itemHookNames.preUpdateItem, events.itemEvents.preUpdateItem);
     Hooks.on(constants.itemHookNames.preCreateItem, events.itemEvents.preCreateItem);
+    Hooks.once(constants.auraHookNames.catReady, troubleshooter.resumeRecording);
     if (queryUtils.isTheGM()) {
         // Combat Events
         Hooks.on(constants.combatHookNames.preUpdateCombat, events.combatEvents.preUpdateCombat);
@@ -102,6 +105,7 @@ export function readyHooks() {
         Hooks.on(constants.combatHookNames.updateCombatant, events.combatEvents.updateCombatant);
         Hooks.once(constants.auraHookNames.catReady, events.auraEvents.catReady);
         Hooks.once(constants.auraHookNames.catReady, troubleshooter.startup);
+        Hooks.once(constants.auraHookNames.catReady, updates.startup);
         Hooks.on(constants.auraHookNames.canvasReady, events.auraEvents.canvasReady);
         ['createRegion', 'updateRegion', 'deleteRegion'].forEach(hook => Hooks.on(hook, antimagic.regionChanged));
         ['createRegionBehavior', 'updateRegionBehavior', 'deleteRegionBehavior'].forEach(hook => Hooks.on(hook, antimagic.behaviorChanged));
@@ -144,11 +148,28 @@ export function initHooks() {
     Hooks.on(constants.contextMenuHookNames.getSheetEffectContextOptions, contextmenu.appendDocumentOption);
     Hooks.on(constants.contextMenuHookNames.getSheetActivityContextOptions, contextmenu.appendActivityOption);
     // Handlers
+    ['createItem', 'deleteItem', 'createActiveEffect', 'deleteActiveEffect', 'createToken', 'deleteToken'].forEach(hook => Hooks.on(hook, Events.CatEvent.clearActorDocuments));
+    const catFlagsChanged = changes => !!changes?.flags && ('cat' in changes.flags || '-=cat' in changes.flags);
+    const activitiesChanged = activities => Object.entries(activities ?? {}).some(([key, activity]) => /^[-=]=/.test(key) || activity?.flags);
+    Hooks.on('updateItem', (item, changes) => {
+        if (catFlagsChanged(changes) || 'type' in changes || (changes.system && ('mastery' in changes.system || activitiesChanged(changes.system.activities)))) Events.CatEvent.clearActorDocuments(item);
+    });
+    Hooks.on('updateActiveEffect', (effect, changes) => {
+        if (catFlagsChanged(changes) || 'type' in changes) Events.CatEvent.clearActorDocuments(effect);
+    });
+    Hooks.on('updateToken', (token, changes) => {
+        const delta = changes.delta;
+        if ('actorId' in changes || 'actorLink' in changes || catFlagsChanged(changes) || (delta && ('items' in delta || 'effects' in delta || catFlagsChanged(delta)))) Events.CatEvent.clearActorDocuments(token);
+    });
+    Hooks.on('updateActor', (actor, changes) => {
+        if (catFlagsChanged(changes) || changes.system?.traits?.weaponProf) Events.CatEvent.clearActorDocuments(actor);
+    });
     Hooks.on(constants.miscHookNames.applyActiveEffect, effects.applyActiveEffect);
     Hooks.on(constants.miscHookNames.preCreateChatMessage, chat.npcCardDisposition);
     Hooks.on(constants.miscHookNames.renderChatMessageHTML, customMacros.renderWarningCard);
     Hooks.on(constants.miscHookNames.renderChatMessageHTML, troubleshooter.onRenderChatMessage);
     Hooks.on(constants.miscHookNames.renderChatMessageHTML, welcome.onRenderChatMessage);
+    Hooks.on(constants.miscHookNames.renderSettingsConfig, credits.renderSettingsConfig);
     // Integration
     Hooks.on(constants.miscHookNames.daeModifySpecials, dae.modifySpecials);
     Hooks.once(constants.miscHookNames.tidyReady, tidy5e.headerControls);

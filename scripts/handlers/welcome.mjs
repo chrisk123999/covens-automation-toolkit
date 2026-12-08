@@ -1,4 +1,5 @@
 import {queryUtils} from '../utilities/_module.mjs';
+import credits from './credits.mjs';
 async function postWelcome(moduleId, {title, content}) {
     const shown = game.settings.get('cat', 'welcomes');
     if (!queryUtils.isTheGM() || shown[moduleId]) return;
@@ -6,7 +7,7 @@ async function postWelcome(moduleId, {title, content}) {
     await ChatMessage.create({
         speaker: {alias: _loc(title)},
         whisper: ChatMessage.getWhisperRecipients('GM').map(user => user.id),
-        content: `<div class="cat-welcome-card">${_loc(content)}</div>`,
+        content: `<div class="cat-welcome-card">${_loc(content)}${await credits.renderCredits(game.modules.get(moduleId))}</div>`,
         flags: {cat: {welcome: moduleId}}
     });
 }

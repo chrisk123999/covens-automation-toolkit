@@ -37,7 +37,7 @@ function isCustomMacro(macro) {
     return !!macro.pack && packIds().includes(macro.pack);
 }
 async function load() {
-    constants.macros.overwriteMacros.clear();
+    constants.macros.clearOverwrites();
     weapon.clearCustomMasteries();
     const warnings = game.messages.filter(m => m.flags.cat?.customMacroWarning);
     if (warnings.length) await ChatMessage.implementation.deleteDocuments(warnings.map(w => w.id));

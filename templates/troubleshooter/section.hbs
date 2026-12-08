@@ -1,6 +1,18 @@
 <section class="tab body standard-form{{#if tab.active}} active{{/if}}" data-group="{{tab.group}}"
     data-tab="{{tab.id}}">
     {{#if subtabs}}{{> "modules/cat/templates/medkit/shared/nav.hbs" tabs=subtabs}}{{/if}}
+    {{#if recorder}}
+        <fieldset class="cat-troubleshooter-recorder{{#if recorder.active}} recording{{/if}}">
+            <legend>{{localize "CAT.Troubleshooter.Recording.Legend"}}</legend>
+            {{#if recorder.active}}
+                <p><i class="fa-solid fa-circle" aria-hidden="true"></i> {{localize "CAT.Troubleshooter.Recording.Active" count=recorder.count}}</p>
+                <button type="button" data-action="stopRecording"><i class="fa-solid fa-stop"></i> {{localize "CAT.Troubleshooter.Recording.Stop"}}</button>
+            {{else}}
+                <p class="hint">{{{localize "CAT.Troubleshooter.Recording.Hint" discord=recorder.discord}}}</p>
+                <button type="button" data-action="startRecording"><i class="fa-solid fa-circle-dot"></i> {{localize "CAT.Troubleshooter.Recording.Start"}}</button>
+            {{/if}}
+        </fieldset>
+    {{/if}}
     {{#each panels}}
         <fieldset{{#if tab}} class="tab{{#if tab.active}} active{{/if}}" data-group="{{tab.group}}"
             data-tab="{{tab.id}}" {{/if}}>
@@ -35,6 +47,8 @@
                                 <i class="{{icon}} status" data-medkit-status="{{medkitStatus}}"
                                     data-tooltip="{{localize statusLabel}}"></i>
                             {{/if}}
+                            {{#if stack}}<pre class="stack">{{stack}}</pre>{{/if}}
+                            {{#if source}}<pre class="stack source"><span>{{source.location}}</span>{{#each source.lines}}<span{{#if error}} class="error"{{/if}}>{{number}} | {{text}}</span>{{/each}}</pre>{{/if}}
                             </li>
                     {{/each}}
                 </ul>

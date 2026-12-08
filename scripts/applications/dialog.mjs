@@ -985,11 +985,13 @@ export default class DialogApp extends CatApp {
         if (!ctx) return;
         let changed = false;
         switch (targetInput.type || targetInput.localName) {
-            case 'checkbox':
+            case 'checkbox': {
+                const hadSelection = ctx.group.currentNum > 0;
                 ctx.input.isChecked = targetInput.checked;
                 ctx.group.currentNum = ctx.group.options.reduce((acc, c) => acc += c.isChecked * (c.weight ?? 1), 0);
-                if (ctx.group.showCounter) changed = true;
+                if (ctx.group.showCounter || (ctx.group.requireSelection && hadSelection !== ctx.group.currentNum > 0)) changed = true;
                 break;
+            }
             case 'select-one':
                 if (ctx.group.isSelectAmount) {
                     ctx.input.currentAmount = Number(targetInput.value);
@@ -1018,7 +1020,7 @@ export default class DialogApp extends CatApp {
                 break;
             }
         }
-        if (ctx.input.onchange) changed ||= ctx.input.onchange(ctx);
+        if (ctx.input.onchange) changed = !!ctx.input.onchange(ctx) || changed;
         if (ctx.group.hasSubinputs && ctx.input.isChecked) {
             if (!changed) this.#openCollapsible(targetInput);
             else this.#queueOpenCollapsible(targetInput);

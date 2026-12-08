@@ -22,6 +22,7 @@ export class SummonsManager {
         const existingSummons = game.actors.filter(actor => actor.flags.cat?.summon);
         const resolvedSummons = (await Promise.all(existingSummons.map(actor => this.#resolve(actor)))).filter(Boolean);
         resolvedSummons.forEach(summon => this.#summons.set(summon.actor.id, summon));
+        if (game.settings.get('cat', 'groupSummonsWithOwner')) ui.combat.render();
     }
     async register(actor) {
         if (!actor.flags.cat?.summon || this.#summons.has(actor.id)) return;
@@ -89,13 +90,6 @@ export class SummonsManager {
         delete actorData.sort;
         updates ??= {};
         sounds ??= {};
-        if (avatarImg) actorData.img = avatarImg;
-        tokenImg = animationUtils.resolveFile(tokenImg);
-        if (tokenImg) genericUtils.setProperty(actorData, 'prototypeToken.texture.src', tokenImg);
-        if (name) {
-            actorData.name = name;
-            genericUtils.setProperty(actorData, 'prototypeToken.name', name);
-        }
         disposition ??= summon.ownerToken?.disposition ?? summon.owner.prototypeToken.disposition;
         genericUtils.setProperty(actorData, 'prototypeToken.disposition', disposition);
         if (items.length) {
@@ -119,6 +113,13 @@ export class SummonsManager {
         if (ring !== undefined) genericUtils.setProperty(actorData, 'prototypeToken.ring.enabled', ring);
         await summonEvents.preCreate(summon, updates);
         genericUtils.mergeObject(actorData, updates);
+        if (avatarImg) actorData.img = avatarImg;
+        tokenImg = animationUtils.resolveFile(tokenImg);
+        if (tokenImg) genericUtils.setProperty(actorData, 'prototypeToken.texture.src', tokenImg);
+        if (name) {
+            actorData.name = name;
+            genericUtils.setProperty(actorData, 'prototypeToken.name', name);
+        }
         genericUtils.setProperty(actorData, 'prototypeToken.actorLink', true);
         actorData.ownership = summon.owner.toObject().ownership;
         actorData.folder = (await this.#getOwnerFolder(summon.owner)).id;

@@ -1,6 +1,7 @@
 import * as applications from '../applications/_module.mjs';
 import {constants, Logging} from '../lib/_module.mjs';
 import {animationUtils, automationUtils, genericUtils} from '../utilities/_module.mjs';
+import updates from './updates.mjs';
 
 const TROUBLESHOOTER = {
     modules: {
@@ -12,9 +13,10 @@ const TROUBLESHOOTER = {
     },
     aseForkManifest: 'https://github.com/chrisk123999/animated-spell-effects-cartoon/releases/latest/download/module.json',
     errorStores: ['macroErrors', 'embeddedMacroErrors', 'registrationErrors', 'attributeErrors'],
-    permissions: ['ACTOR_CREATE', 'ITEM_CREATE', 'TOKEN_CREATE', 'TOKEN_DELETE', 'FILES_BROWSE', 'MESSAGE_WHISPER', 'MACRO_SCRIPT'],
+    permissions: ['ACTOR_CREATE', 'ITEM_CREATE', 'TOKEN_DELETE', 'FILES_BROWSE', 'MESSAGE_WHISPER', 'MACRO_SCRIPT'],
     collections: ['actors', 'items', 'scenes', 'tables', 'macros'],
-    midiSettings: ['autoCEEffects', 'attackPerTarget', 'allowActorUseMacro', 'allowUseMacro', 'autoRollAttack', 'autoFastForward', 'gmAutoAttack', 'gmAutoFastForward', 'autoRollDamage', 'gmAutoDamage', 'autoCheckHit', 'autoCheckSaves', 'confirmAttackDamage', 'waitForDamageApplication', 'autoCompleteWorkflow'],
+    midiSettings: ['allowActorUseMacro', 'allowUseMacro', 'autoRollAttack', 'autoFastForward', 'gmAutoAttack', 'gmAutoFastForward'],
+    midiGmLabels: {gmAutoAttack: 'autoRollAttack', gmAutoFastForward: 'autoFastForward'},
     requiredSettings: {
         'dnd5e': {
             allowPolymorphing: {fix: true},
@@ -41,7 +43,8 @@ const TROUBLESHOOTER = {
             'ConfigSettings.autoApplyDamage': {fix: 'yesCard'},
             'ConfigSettings.addChatDamageButtons': {fix: 'none'},
             'ConfigSettings.savesBeforeDamage': {fix: false},
-            'ConfigSettings.optionalRules.conditionRules': {fix: true, also: {optionalRulesEnabled: true}, label: 'midi-qol.ConditionRules.Name', skip: () => game.modules.get('automated-conditions-5e')?.active}
+            'ConfigSettings.optionalRules.conditionRules': {fix: true, also: {optionalRulesEnabled: true}, label: 'midi-qol.ConditionRules.Name', skip: () => game.modules.get('automated-conditions-5e')?.active},
+            'ConfigSettings.optionalRules.incapacitated': {expected: value => value !== 'nothing', fix: 'warn', also: {optionalRulesEnabled: true}, label: 'midi-qol.Incapacitated.Name'}
         },
         'core': {
             'permissions.QUERY_USER': {expected: roles => roles?.includes(CONST.USER_ROLES.PLAYER), fix: Object.values(CONST.USER_ROLES).filter(Boolean), label: CONST.USER_PERMISSIONS.QUERY_USER.label},
@@ -98,11 +101,15 @@ function settingsDump(namespace) {
         get group() {
             return moduleName(namespace);
         },
-        run: () => [...game.settings.settings.values()].filter(setting => setting.namespace === namespace && (setting.config || setting.menu)).map(setting => ({
-            status: 'info',
-            label: setting.name ? _loc(setting.name) : setting.key,
-            detail: formatValue(game.settings.get(namespace, setting.key))
-        }))
+        run: () => [...game.settings.settings.values()].filter(setting => setting.namespace === namespace && (setting.config || setting.menu) && !(setting.key in (TROUBLESHOOTER.requiredSettings[namespace] ?? {}))).map(setting => {
+            const value = game.settings.get(namespace, setting.key);
+            return {
+                status: 'info',
+                label: setting.name ? _loc(setting.name) : setting.key,
+                detail: formatValue(value),
+                reportHidden: foundry.utils.equals(value?.toObject?.() ?? value, setting.default)
+            };
+        })
     };
 }
 function settingCheck({module, key, fix, expected = value => value === fix, label, skip, also = {}}) {
@@ -185,11 +192,37 @@ const VERSIONS_CHECK = {
     id: 'required.versions',
     section: 'required',
     group: 'CAT.Troubleshooter.Groups.Versions',
-    run: () => versionRequirements().filter(({module, outdated}) => module.active || outdated).map(({module, id, minimum, version, outdated}) => ({
-        status: outdated ? 'fail' : 'pass',
-        label: `${module.title}: ${moduleName(id)}`,
-        detail: outdated ? _loc('CAT.Troubleshooter.Required.Outdated', {version, minimum}) : version
-    }))
+    run: () => Object.entries(Object.groupBy(versionRequirements().filter(({module, outdated}) => module.active || outdated), requirement => requirement.id)).map(([id, requirements]) => {
+        const outdated = requirements.some(requirement => requirement.outdated);
+        const neededBy = requirements.map(({module, minimum}) => `${module.title} ${minimum}+`).join(', ');
+        return {
+            status: outdated ? 'fail' : 'pass',
+            label: moduleName(id),
+            detail: _loc('CAT.Troubleshooter.Required.NeededBy', {version: requirements[0].version, modules: neededBy})
+        };
+    })
+};
+const COMPENDIUM_SETTINGS = ['monsterCompendiums', 'itemCompendiums', 'spellCompendiums', 'macroCompendiums'];
+const MISSING_COMPENDIUMS_CHECK = {
+    id: 'required.missingCompendiums',
+    section: 'required',
+    group: 'CAT.Troubleshooter.Groups.MissingCompendiums',
+    run: () => {
+        const sources = COMPENDIUM_SETTINGS.flatMap(key => Object.entries(game.settings.get('cat', key))
+            .filter(([id, data]) => data.enabled && data.pack && !game.packs.has(id))
+            .map(([id]) => ({status: 'fail', label: _loc(`CAT.Settings.${key.capitalize()}.Name`), detail: id})));
+        const backup = game.settings.get('cat', 'backupCompendium');
+        if (game.settings.get('cat', 'automaticBackups') && !game.packs.has(backup)) sources.push({status: 'fail', label: _loc('CAT.Settings.BackupCompendium.Name'), detail: backup || _loc('CAT.Troubleshooter.Report.NotSet')});
+        return sources;
+    },
+    fix: async () => {
+        for (const key of COMPENDIUM_SETTINGS) {
+            const data = foundry.utils.deepClone(game.settings.get('cat', key));
+            for (const [id, source] of Object.entries(data)) if (source.pack && !game.packs.has(id)) source.enabled = false;
+            await game.settings.set('cat', key, data);
+        }
+        if (!game.packs.has(game.settings.get('cat', 'backupCompendium'))) await game.settings.set('cat', 'automaticBackups', false);
+    }
 };
 const REPORT_CHECKS = [
     {
@@ -218,7 +251,7 @@ const REPORT_CHECKS = [
                     detail: moduleDetail(module) + (module?.manifest === TROUBLESHOOTER.aseForkManifest ? ` (${_loc('CAT.Troubleshooter.Report.ASEFork')})` : ''),
                     tags,
                     faded: !module?.active,
-                    reportHidden: TROUBLESHOOTER.modules.scruvy.includes(id),
+                    reportHidden: TROUBLESHOOTER.modules.scruvy.includes(id) || (!tags.length && !module.active),
                     order: id === 'cat' ? -1 : 0
                 };
             }), row => row.group);
@@ -293,13 +326,14 @@ const REPORT_CHECKS = [
         },
         run: () => {
             const config = game.settings.get('midi-qol', 'ConfigSettings');
-            return [
-                {status: 'info', label: _loc(game.settings.settings.get('midi-qol.EnableWorkflow').name), detail: formatValue(game.settings.get('midi-qol', 'EnableWorkflow'))},
-                ...TROUBLESHOOTER.midiSettings.map(key => {
-                    const label = `midi-qol.${key.capitalize()}.Name`;
-                    return {status: 'info', label: game.i18n.has(label) ? _loc(label) : `ConfigSettings.${key}`, detail: formatValue(config[key])};
-                })
-            ];
+            return TROUBLESHOOTER.midiSettings.map(key => {
+                const gmLabel = TROUBLESHOOTER.midiGmLabels[key];
+                return {
+                    status: 'info',
+                    label: _loc(`midi-qol.${(gmLabel ?? key).capitalize()}.Name`) + (gmLabel ? ` (${_loc('USER.RoleGamemaster')})` : ''),
+                    detail: formatValue(config[key])
+                };
+            });
         }
     },
     {
@@ -315,7 +349,6 @@ const REPORT_CHECKS = [
                 report('GridType', foundry.utils.invertObject(CONST.GRID_TYPES)[scene.grid.type]),
                 report('GridUnits', scene.grid.units),
                 report('GridDistance', scene.grid.distance),
-                ...['metricLengthUnits', 'metricVolumeUnits', 'metricWeightUnits'].map(key => ({status: 'info', label: game.settings.settings.get(`dnd5e.${key}`).name, detail: String(game.settings.get('dnd5e', key))})),
                 ...['walls', 'tokens', 'lights', 'regions', 'tiles'].map(name => ({status: 'info', label: scene[name].documentClass.metadata.labelPlural, detail: String(scene[name].size)})),
                 report('ActorlessTokens', tokens.filter(token => !token.actor).length),
                 ...linked.map(group => report('LinkedMultiple', `${group[0].actor.name} (${group.length})`))
@@ -349,6 +382,11 @@ const REPORT_CHECKS = [
         }
     },
     {
+        id: 'modules.libWrapperPriorities',
+        section: 'modules',
+        run: () => game.modules.get('lib-wrapper')?.active ? {status: 'info', label: 'CAT.Troubleshooter.Groups.LibWrapper', detail: JSON.stringify(game.settings.get('lib-wrapper', 'module-priorities') ?? {})} : []
+    },
+    {
         id: 'importer.detected',
         section: 'importer',
         run: () => {
@@ -363,7 +401,18 @@ const REPORT_CHECKS = [
         id: 'logs.errors',
         section: 'logs',
         group: 'CAT.Troubleshooter.Groups.Errors',
-        run: () => TROUBLESHOOTER.errorStores.flatMap(store => Object.entries(Logging[store]).map(([key, errors]) => ({status: 'info', label: `${store}: ${key}`, detail: `${errors.length}x ${errors.at(-1).message}`})))
+        run: () => TROUBLESHOOTER.errorStores.flatMap(store => Object.entries(Logging[store]).map(([key, errors]) => {
+            const document = key.includes('.') && fromUuidSync(key, {strict: false});
+            const name = document ? [document.parent?.name, document.name].filter(Boolean).join(': ') : key;
+            const error = errors.at(-1);
+            return {
+                status: 'info',
+                label: `${_loc(`CAT.Troubleshooter.Report.ErrorStores.${store}`)}: ${name}`,
+                detail: `${errors.length}x ${error.message}`,
+                stack: error.stack ?? error.message,
+                error
+            };
+        }))
     },
     {
         id: 'logs.recent',
@@ -377,6 +426,8 @@ const REPORT_CHECKS = [
 function registerChecks() {
     constants.troubleshooter.registerTroubleshooterChecks([
         VERSIONS_CHECK,
+        updates.TROUBLESHOOTER_CHECK,
+        MISSING_COMPENDIUMS_CHECK,
         ...Object.entries(TROUBLESHOOTER.requiredSettings).flatMap(([module, settings]) => Object.entries(settings).map(([key, setting]) => settingCheck({module, key, ...setting}))),
         AUTOMATIONS_CHECK,
         ...TROUBLESHOOTER.modules.defunct.map(id => moduleCheck(id, 'Defunct')),
@@ -392,8 +443,15 @@ const CARDS = {
     },
     settings: {
         sections: ['required'],
-        filter: check => check.id !== VERSIONS_CHECK.id,
+        filter: check => ![VERSIONS_CHECK.id, updates.TROUBLESHOOTER_CHECK.id].includes(check.id),
         select: row => row.status === 'fail'
+    },
+    automations: {
+        sections: ['modules'],
+        filter: check => check.id === AUTOMATIONS_CHECK.id,
+        select: row => row.status === 'fail',
+        enabled: () => game.settings.get('cat', 'outdatedAutomationsCard'),
+        actions: ['open', 'massApply']
     },
     modules: {
         sections: ['modules'],
@@ -405,13 +463,24 @@ const CARD_ACTIONS = {
     open: () => {
         new applications.TroubleshooterApp().render({force: true});
         return false;
+    },
+    massApply: () => {
+        new applications.WorldMedkit().render({force: true});
+        return false;
     }
+};
+const ACTION_STYLES = {
+    fix: {role: 'positive', icon: 'fa-solid fa-wrench'},
+    open: {role: 'neutral', icon: 'fa-solid fa-up-right-from-square'},
+    massApply: {role: 'positive', icon: 'fa-solid fa-kit-medical'}
 };
 async function cardRows(card) {
     const {sections, filter, select = () => true} = CARDS[card];
     return (await constants.troubleshooter.run({sections, filter})).filter(select);
 }
 async function startup() {
+    await Promise.resolve();
+    await Promise.allSettled(constants.automations.pending);
     versionRequirements().filter(({outdated}) => outdated).forEach(({module, id, minimum, version}) => genericUtils.notify('CAT.Troubleshooter.OutdatedDependency', {
         type: 'error',
         permanent: true,
@@ -419,21 +488,28 @@ async function startup() {
     }));
     for (const card of Object.keys(CARDS)) {
         await ChatMessage.deleteDocuments(game.messages.filter(message => message.getFlag('cat', 'troubleshooter') === card).map(message => message.id));
-        if (game.settings.get('cat', 'hideTroubleshooterWarnings')) continue;
+        if (game.settings.get('cat', 'hideTroubleshooterWarnings') || CARDS[card].enabled?.() === false) continue;
         const rows = await cardRows(card);
         if (!rows.length) continue;
-        const actions = ['open', 'fix'].filter(action => action !== 'fix' || rows.some(row => row.fixable));
+        const actions = (CARDS[card].actions ?? ['open', 'fix']).filter(action => action !== 'fix' || rows.some(row => row.fixable));
         await ChatMessage.create({
             speaker: {alias: _loc('CAT.Troubleshooter.Title')},
             whisper: ChatMessage.getWhisperRecipients('GM').map(user => user.id),
             content: await foundry.applications.handlebars.renderTemplate('modules/cat/templates/troubleshooter/card.hbs', {
                 message: `CAT.Troubleshooter.Card.${card}`,
                 groups: Object.entries(Object.groupBy(rows, row => row.group ?? '')).map(([label, rows]) => ({label, rows})),
-                actions: actions.map(action => ({action, label: `CAT.Troubleshooter.Card.${action}`, role: action === 'fix' ? 'positive' : 'neutral', icon: action === 'fix' ? 'fa-solid fa-wrench' : 'fa-solid fa-up-right-from-square'}))
+                actions: actions.map(action => ({action, label: `CAT.Troubleshooter.Card.${action}`, ...ACTION_STYLES[action]}))
             }),
             flags: {cat: {troubleshooter: card}}
         });
     }
+}
+function resumeRecording() {
+    if (!Logging.getRecording() || Logging.getRecording().end) return;
+    const app = new applications.TroubleshooterApp();
+    app.tabGroups.sheet = 'logs';
+    app.render({force: true});
+    genericUtils.notify('CAT.Troubleshooter.Recording.Resumed');
 }
 function onRenderChatMessage(message, html) {
     const card = message.getFlag('cat', 'troubleshooter');
@@ -445,5 +521,6 @@ function onRenderChatMessage(message, html) {
 export default {
     registerChecks,
     startup,
+    resumeRecording,
     onRenderChatMessage
 };

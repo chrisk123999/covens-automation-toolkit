@@ -1,6 +1,6 @@
 import {combatEvents} from '../events/_module.mjs';
-import {summonUtils} from '../utilities/_module.mjs';
 import {constants, Logging} from '../lib/_module.mjs';
+import {summonUtils} from '../utilities/_module.mjs';
 async function rollInitiative(wrapped, ids, options) {
     if (!ids) return this;
     const idArray = typeof ids === 'string' ? [ids] : ids;
@@ -50,15 +50,24 @@ async function onStartRound(wrapped, context) {
     await wrapped(context);
     if (context.round === 1 && !this.previous?.round) await combatEvents.combatStart(this, context);
 }
+function getGroupingKey(wrapped) {
+    if (this.group || !this.actor || this.initiative === null) return wrapped();
+    const owner = summonUtils.getSummonData(this.actor)?.owner ?? this.actor;
+    if (owner === this.actor && !summonUtils.getSummons(owner).length) return wrapped();
+    const ownerInitiative = this.combat.getCombatantsByActor(owner)[0]?.initiative;
+    if (ownerInitiative === null || ownerInitiative === undefined || Math.round(ownerInitiative) !== Math.round(this.initiative)) return wrapped();
+    return Math.round(ownerInitiative).paddedString(4) + ':summons:' + owner.uuid;
+}
 const patches = [
     {path: 'CONFIG.Actor.documentClass.prototype.rollInitiativeDialog', fn: rollInitiativeDialog, wrapType: 'WRAPPER'},
     {path: 'CONFIG.Combat.documentClass.prototype.rollInitiative', fn: rollInitiative, wrapType: 'MIXED'},
     {path: 'CONFIG.Combat.documentClass.prototype._onEndTurn', fn: onEndTurn, wrapType: 'WRAPPER'},
     {path: 'CONFIG.Combat.documentClass.prototype._onStartTurn', fn: onStartTurn, wrapType: 'WRAPPER'},
-    {path: 'CONFIG.Combat.documentClass.prototype._onStartRound', fn: onStartRound, wrapType: 'WRAPPER'}
+    {path: 'CONFIG.Combat.documentClass.prototype._onStartRound', fn: onStartRound, wrapType: 'WRAPPER'},
+    {path: 'CONFIG.Combatant.documentClass.prototype.getGroupingKey', fn: getGroupingKey, wrapType: 'MIXED', setting: 'groupSummonsWithOwner'}
 ];
 function patch(enabled) {
-    for (const entry of patches) {
+    for (const entry of patches.filter(entry => !entry.setting || game.settings.get('cat', entry.setting))) {
         Logging.addEntry(Logging.DEBUG, (enabled ? 'Patching: ' : 'Unpatching: ') + entry.path, {force: true});
         if (enabled) libWrapper.register('cat', entry.path, entry.fn, entry.wrapType);
         else libWrapper.unregister('cat', entry.path);

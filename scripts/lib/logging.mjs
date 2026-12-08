@@ -1,10 +1,15 @@
 import {genericUtils, queryUtils} from '../utilities/_module.mjs';
+import constants from './constants.mjs';
 const logs = [];
 const macroErrors = {};
 const macroWarnings = {};
 const embeddedMacroErrors = {};
 const registrationErrors = {};
 const attributeErrors = {};
+const RECORDING_KEY = 'cat.troubleshooterRecording';
+let recording = null;
+let recordingHooks = null;
+let loading = false;
 const LEVELS = {
     DEBUG: 'DEBUG',
     ERROR: 'ERROR',
@@ -36,10 +41,87 @@ function log(type, message, ...args) {
 function isVerbose(log) {
     return ['DEBUG', 'INFO'].includes(log.type);
 }
+let debugSettings = {};
+function refreshDebugSettings() {
+    debugSettings = {};
+}
+function debugSetting(key) {
+    return debugSettings[key] ??= game.settings.get('cat', key);
+}
+function record(type, message) {
+    if (!recording || recording.end || (loading && type === 'DEBUG')) return;
+    recording.entries.push({time: Date.now(), type, message});
+    Hooks.callAll('catRecordEntry', recording);
+}
+function recordUncaught(event) {
+    const error = event.error ?? event.reason;
+    record('ERROR', 'Uncaught: ' + (error?.stack ?? error?.message ?? event.message ?? String(error)));
+}
+function recordUse(activity) {
+    const item = activity.item;
+    if (!recording.items.includes(item.uuid)) recording.items.push(item.uuid);
+    record('USE', (item.actor ? item.actor.name + ': ' : '') + item.name + ' > ' + activity.name + ' (' + item.uuid + ')');
+}
+function recordNotification(message, type = 'info', {localize, format} = {}) {
+    record('NOTICE', type + ': ' + (localize ? game.i18n.format(message, format) : String(message)));
+}
+function persistRecording() {
+    localStorage.setItem(RECORDING_KEY, JSON.stringify(recording));
+}
+function wrapNotifications() {
+    recordingHooks.notify = libWrapper.register('cat', 'foundry.applications.ui.Notifications.prototype.notify', recordNotification, 'LISTENER');
+}
+function watchRecording() {
+    window.addEventListener('error', recordUncaught);
+    window.addEventListener('unhandledrejection', recordUncaught);
+    window.addEventListener('pagehide', persistRecording);
+    recordingHooks = {use: Hooks.on('dnd5e.preUseActivity', recordUse)};
+}
+function startRecording() {
+    logs.length = 0;
+    recording = {start: Date.now(), entries: [], items: []};
+    persistRecording();
+    watchRecording();
+    wrapNotifications();
+}
+function resumeRecording() {
+    const saved = localStorage.getItem(RECORDING_KEY);
+    if (!saved) return;
+    recording = JSON.parse(saved);
+    loading = true;
+    Hooks.once('catReady', async () => {
+        await Promise.resolve();
+        await Promise.allSettled(constants.automations.pending);
+        loading = false;
+    });
+    watchRecording();
+    Hooks.once('libWrapper.Ready', wrapNotifications);
+    record('RELOAD', 'Reloaded');
+}
+function stopRecording() {
+    if (!recording || recording.end) return recording;
+    window.removeEventListener('error', recordUncaught);
+    window.removeEventListener('unhandledrejection', recordUncaught);
+    window.removeEventListener('pagehide', persistRecording);
+    Hooks.off('dnd5e.preUseActivity', recordingHooks.use);
+    if (recordingHooks.notify) libWrapper.unregister('cat', recordingHooks.notify);
+    localStorage.removeItem(RECORDING_KEY);
+    recording.end = Date.now();
+    return recording;
+}
+function getRecording() {
+    return recording;
+}
+function logError(message, detail, logged = detail) {
+    record('ERROR', message + '\n' + detail);
+    log('ERROR', message + '\n', logged);
+}
+resumeRecording();
 function addEntry(type = 'DEBUG', message, {force = false} = {}) {
+    record(type, message);
     const entry = {type, message};
     logs.push(entry);
-    if (force || game.settings.get('cat', 'displayDebugLogs')) log(type, message);
+    if (force || debugSetting('displayDebugLogs')) log(type, message);
     if (logs.length > 100) logs.splice(Math.max(logs.findIndex(isVerbose), 0), 1);
     if (!isVerbose(entry)) Hooks.callAll('catLogEntry', entry);
 }
@@ -56,7 +138,7 @@ function logMacroException(trigger, error) {
         rules: trigger.macroClass.rules
     });
     if (macroErrors[key].length > 10) macroErrors[key].shift();
-    log('ERROR', 'Execution error in macro: ' + key + '\n', error);
+    logError('Execution error in macro: ' + key + ' on ' + trigger.document.name, error.stack ?? error.message, error);
 }
 function addMacroWarning(source, identifier, message, {notify, format, user} = {}) {
     message = _loc(message, format);
@@ -80,6 +162,7 @@ function addEmbeddedMacroError(trigger, error) {
     embeddedMacroErrors[key].push({
         message: error.message,
         stack: error.stack,
+        code: trigger.macro,
         trigger,
         time: Date.now(),
         identifier: trigger.macroClass.identifier,
@@ -87,7 +170,7 @@ function addEmbeddedMacroError(trigger, error) {
         rules: trigger.macroClass.rules
     });
     if (embeddedMacroErrors[key].length > 10) embeddedMacroErrors[key].shift();
-    log('ERROR', 'Execution error in embedded macro: ' + key + '\n', error);
+    logError('Execution error in embedded macro: ' + trigger.document.name + ' (' + key + ')', error.stack ?? error.message, error);
 }
 function convertValidationError(error) {
     const v = error instanceof foundry.data.validation.DataModelValidationError;
@@ -104,7 +187,7 @@ function addRegistrationError(data, type, error) {
         data: JSON.stringify(data),
         time: Date.now()
     });
-    log('ERROR', 'Validation error for ' + type + ' registry:\n', error.message);
+    logError('Validation error for ' + type + ' registry:', error.message);
 }
 function addAttributeError(document, attribute, error) {
     error = convertValidationError(error);
@@ -118,13 +201,13 @@ function addAttributeError(document, attribute, error) {
         time: Date.now()
     });
     if (attributeErrors[key].length > 10) attributeErrors[key].shift();
-    log('ERROR', 'Validation error on attribute from document: ' +  key + '\n', error.message);
+    logError('Validation error on attribute from document: ' + key, error.message);
 }
 function group(label = 'Group', {force = false} = {}) {
-    if (force || game.settings.get('cat', 'displayDebugLogs')) log('GROUP', label);
+    if (force || debugSetting('displayDebugLogs')) log('GROUP', label);
 }
 function groupEnd({force = false} = {}) {
-    if (force || game.settings.get('cat', 'displayDebugLogs')) console.groupEnd();
+    if (force || debugSetting('displayDebugLogs')) console.groupEnd();
 }
 export default {
     logs,
@@ -134,6 +217,8 @@ export default {
     registrationErrors,
     embeddedMacroErrors,
     addEntry,
+    refreshDebugSettings,
+    debugSetting,
     isVerbose,
     logMacroException,
     addAttributeError,
@@ -142,6 +227,9 @@ export default {
     group,
     groupEnd,
     addMacroWarning,
+    startRecording,
+    stopRecording,
+    getRecording,
     log,
     ...LEVELS
 };

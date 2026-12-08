@@ -1,0 +1,15 @@
+<div class="cat-updates-card">
+    <p>{{localize "CAT.Updates.Content"}}</p>
+    {{#each updates}}
+        <section class="cat-update">
+            <h3><a href="{{url}}" target="_blank" rel="noopener">{{title}}</a></h3>
+            <p class="cat-update-version">{{localize "CAT.Updates.Available" current=current version=version}}</p>
+            {{#if notes}}
+                <details>
+                    <summary>{{localize "CAT.Updates.Notes"}}</summary>
+                    <div class="cat-update-notes">{{{notes}}}</div>
+                </details>
+            {{/if}}
+        </section>
+    {{/each}}
+</div>

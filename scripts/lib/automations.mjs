@@ -165,6 +165,12 @@ export class RegisteredAutomations {
     ready = false;
 
     /**
+     * Module registrations still loading their compendiums.
+     * @type {Set<Promise>}
+     */
+    pending = new Set();
+
+    /**
      * Whether a package registered with CAT as an automation module, enabled or not.
      * @param {string} packageName Module id.
      * @returns {boolean}
@@ -321,7 +327,12 @@ export class RegisteredAutomations {
      * @param {string[]} [options.ignoredPackIds=[]]              A list of compendium pack IDs to ignore and not register
      * @param {FetchAutomationInfo} [options.infoFetcherCallback] Provide additional automation info or override defaults. See {@link FetchAutomationInfo}.
      */
-    async registerAutomationModule(id, {ignoredPackIds = [], infoFetcherCallback} = {}) {
+    registerAutomationModule(id, options) {
+        const registration = this.#registerAutomationModule(id, options).finally(() => this.pending.delete(registration));
+        this.pending.add(registration);
+        return registration;
+    }
+    async #registerAutomationModule(id, {ignoredPackIds = [], infoFetcherCallback} = {}) {
         const module = game.modules.get(id);
         if (!module?.active) return false;
         this.moduleRegistrations.set(id, {ignoredPackIds, infoFetcherCallback});
