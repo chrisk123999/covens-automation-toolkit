@@ -1,3 +1,14 @@
+# 1.0.0 Release:
+## Update Notes:
+- New Allow Automated Animations Sounds setting in Animations, shown while CAT Animations is set to On & Override. The Automated Animations sound still plays on items a CAT animation overrides.
+- New Heroic Inspiration Rerolls setting in Mechanics. A character with Heroic Inspiration is asked to spend it to reroll a die after an attack, damage roll, saving throw or check.
+- New Legendary Actions Prompt setting in Mechanics. Before a turn ends, the Gamemaster is asked whether each other creature with legendary actions left takes one.
+- New Display Nested Conditions interface setting. A condition that includes other conditions applies them as their own effects.
+- Automations limited to a granting species or class now match items whose source carries a D&D Beyond Importer book suffix, and win over an unrestricted automation with the same identifier.
+## Bug Fixes:
+- Items without a stored identifier match automations by their name again, instead of all showing as outdated and updating into the same automation.
+- Updating a feature that casts a spell removes the cached spell left over from its old activity. Those leftovers no longer stay outdated after reporting a successful update.
+
 # 0.1.13 Release:
 ## Update Notes:
 - Improved logging for automation failures.

@@ -1199,6 +1199,14 @@
                 "Name": "Enable Sound FX",
                 "Hint": "Play the sounds set on CAT animations and generics on this client. Animation settings that stop or defer an animation also stop its sound."
             },
+            "AutomatedAnimationSounds": {
+                "Name": "Allow Automated Animations Sounds",
+                "Hint": "Keep the Automated Animations sound when a CAT animation overrides its animation. The sound doubles up when the CAT animation has a sound of its own."
+            },
+            "DisplayNestedConditions": {
+                "Name": "Display Nested Conditions",
+                "Hint": "A condition that includes other conditions applies them as their own effects, so each one shows on the token."
+            },
             "AnimationPriority": {
                 "Name": "CAT Animations",
                 "Hint": "Animations that CPR and other CAT modules put on their items. Override plays the CAT animation and stops Automated Animations and BLFX auto-recognition on that item. Add plays the CAT animation alongside them. Defer skips the CAT animation when either of them animates the item. Off never stops Automated Animations or BLFX. Midi-QOL macros always run.",
@@ -1324,6 +1332,14 @@
                 "Name": "Drag Grappled Creatures",
                 "Hint": "A grappler's moves drag its grappled creature along and cost 1 extra foot per foot, unless the creature is two or more sizes smaller (or Tiny under the 2024 rules). Each grapple can turn dragging off in its CatKit."
             },
+            "HeroicInspiration": {
+                "Name": "Heroic Inspiration Rerolls",
+                "Hint": "A character with Heroic Inspiration is asked to spend it to reroll a die after an attack, damage roll, saving throw or check."
+            },
+            "LegendaryActionsPrompt": {
+                "Name": "Legendary Actions Prompt",
+                "Hint": "Before a turn ends, the Gamemaster is asked whether each other creature with legendary actions left takes one."
+            },
             "DevilsSightSense": {
                 "Name": "Devil's Sight Sense",
                 "Hint": "Add Devil's Sight to the senses on actor sheets. A creature with it sees through magical darkness."
@@ -1395,6 +1411,16 @@
                 "Description": "Dragging a grappled creature costs no extra movement if the creature is at most this many sizes larger than this actor."
             },
             "Other": "CAT Other"
+        },
+        "HeroicInspiration": {
+            "Name": "Heroic Inspiration",
+            "Use": "Spend Heroic Inspiration to reroll a die?",
+            "Total": "Spend Heroic Inspiration to reroll a die? (Total: {total})"
+        },
+        "LegendaryActions": {
+            "Title": "Legendary Actions",
+            "Content": "{actor} has {value} of {max} legendary actions left. Take one?",
+            "Target": "Choose a target for {item} ({actor})."
         },
         "Generic": {
             "Rerolled": "Rerolling {dice}",

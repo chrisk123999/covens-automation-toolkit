@@ -1,6 +1,7 @@
 import {automationUtils, queryUtils, regionUtils, summonUtils} from '../utilities/_module.mjs';
 import {actors, effects} from '../handlers/_module.mjs';
 import constants from '../lib/constants.mjs';
+import {legendaryActions} from '../mechanics/_module.mjs';
 async function updateActor(actor, updates, options, userId) {
     if (!queryUtils.isTheGM()) return;
     const summon = summonUtils.getSummonData(actor);
@@ -10,6 +11,7 @@ async function updateActor(actor, updates, options, userId) {
     if (updates.system?.attributes?.hp) await effects.refreshDisableConditions(actor);
     await effects.specialDurationZeroSpeed(actor);
     if (updates.system?.attributes?.inspiration === false) await automationUtils.calledEvent('heroicInspirationSpent', actor, {multiResult: true, canOverlap: true});
+    if (updates.system?.resources?.legact?.spent) await legendaryActions.track(actor);
     if (updates.system?.tools) await automationUtils.calledEvent('toolsUpdated', actor, {canOverlap: true});
 }
 function preDeleteActor(actor, options, userId) {

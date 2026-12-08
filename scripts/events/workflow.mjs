@@ -1,7 +1,7 @@
 import {effects, manualRolls, regions, weapon} from '../handlers/_module.mjs';
 import {diceSoNice, gambitsPremades} from '../integration/_modules.mjs';
 import {constants, Events} from '../lib/_module.mjs';
-import {optionalBonus, regionAttacks, regionDamage, regionVisibility} from '../mechanics/_module.mjs';
+import {heroicInspiration, optionalBonus, regionAttacks, regionDamage, regionVisibility} from '../mechanics/_module.mjs';
 import {actorUtils, documentUtils, workflowUtils} from '../utilities/_module.mjs';
 async function preTargeting({activity, token, config, dialog, message}) {
     if (config?.workflow && activity.actor) workflowUtils.setWorkflowProperty(config.workflow, 'usedBefore', {bonus: MidiQOL.hasUsedBonusAction(activity.actor), reaction: MidiQOL.hasUsedReaction(activity.actor)});
@@ -67,6 +67,7 @@ async function postAttackRoll(workflow) {
     await new Events.WorkflowEvent(constants.workflowPasses.attackRollBonuses, workflow).run();
     await new Events.WorkflowEvent(constants.workflowPasses.attackRollMissedBonuses, workflow).run();
     await optionalBonus.attack(workflow);
+    await heroicInspiration.attack(workflow);
 }
 /**
  * @typedef HitData
@@ -125,6 +126,7 @@ async function damageRollComplete(workflow) {
     await new Events.WorkflowEvent(constants.workflowPasses.damageRoll, workflow).run();
     await new Events.WorkflowEvent(constants.workflowPasses.damageRollBonuses, workflow).run();
     await optionalBonus.damage(workflow);
+    await heroicInspiration.damage(workflow);
     await weapon.damageRollComplete(workflow);
     await manualRolls.manualDamageRolls(workflow);
     await new Events.WorkflowEvent(constants.workflowPasses.damageRollComplete, workflow).run();
