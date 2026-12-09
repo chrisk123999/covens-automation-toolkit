@@ -41,6 +41,7 @@ export default class MedkitApp extends CatApp {
     #formulaFields = new Map();
     #selectedSource;
     #rulesValue;
+    #statusesValue;
     #awaitingReady = false;
 
     constructor({document, ...options}) {
@@ -53,6 +54,11 @@ export default class MedkitApp extends CatApp {
         this.#flags = foundry.utils.deepClone(this.#document.flags?.cat ?? {});
         this.#selectedSource = this.#document.flags ? (documentUtils.getSource(this.#document) ?? 'none') : 'none';
         this.#rulesValue = this.#document.system?.source?.rules ?? null;
+        this.#statusesValue = this.#committedStatuses();
+    }
+
+    #committedStatuses() {
+        return this.#document.documentName === 'ActiveEffect' ? [...this.#document.statuses] : null;
     }
 
     #reacquireDocument() {
@@ -191,13 +197,15 @@ export default class MedkitApp extends CatApp {
         const committedRules = this.#document.system?.source?.rules ?? null;
         return !foundry.utils.equals(this.#flags, committedFlags)
             || this.#selectedSource !== committedSource
-            || this.#rulesValue !== committedRules;
+            || this.#rulesValue !== committedRules
+            || !foundry.utils.equals(this.#statusesValue, this.#committedStatuses());
     }
 
     _getFlags() { return this.#flags; }
     _getSelectedSource() { return this.#selectedSource; }
     _setSelectedSource(value) { this.#selectedSource = value; }
     _getRulesValue() { return this.#rulesValue; }
+    _getStatusesValue() { return this.#statusesValue; }
     _isTabVisible(id) { return true; }
 
     _prepareTabs(group) {
@@ -601,20 +609,38 @@ export default class MedkitApp extends CatApp {
             sequencer: d?.sequencer,
             mode: d?.mode,
             max: d?.max,
-            showIf: d?.showIf
+            showIf: d?.showIf,
+            category: d?.category ?? ''
         }));
     }
 
     _prepareGenericFeatures() {
-        const macros = this._getGenericMacros();
+        const documentType = this.constructor.DOCUMENT_TYPE;
+        const documentLabel = type => {
+            const key = 'CAT.MEDKIT.Generic.Documents.' + type;
+            return game.i18n.has(key) ? _loc(key) : type.capitalize();
+        };
+        const allMacros = constants.macros?.getAllMacros?.({genericOnly: true}) ?? [];
         const stored = this.#flags.genericConfig ?? {};
         const selected = [];
         for (const [source, ids] of Object.entries(stored)) {
             for (const identifier of Object.keys(ids ?? {})) selected.push(`${source}|${identifier}`);
         }
-        const choices = macros.map(m => {
+        const choices = allMacros.map(m => {
             const composite = `${m.source}|${m.identifier}`;
-            return {value: composite, label: m.label ? _loc(m.label) : m.identifier, search: m.identifier, image: m.img, selected: selected.includes(composite), category: m.category ?? ''};
+            const documents = (m.documents ?? []).map(documentLabel).sort((a, b) => a.localeCompare(b));
+            const disabled = !m.documents?.includes(documentType);
+            return {
+                value: composite,
+                label: m.label ? _loc(m.label) : m.identifier,
+                search: m.identifier,
+                image: m.img,
+                selected: selected.includes(composite),
+                category: m.category ?? '',
+                disabled,
+                tags: documents.join(','),
+                tooltip: disabled ? _loc('CAT.MEDKIT.Generic.Unavailable', {documents: documents.join(', ')}) : ''
+            };
         });
         const categoryLabel = category => {
             const key = 'CAT.MEDKIT.Categories.' + category + '.Label';
@@ -626,22 +652,25 @@ export default class MedkitApp extends CatApp {
             .sort((a, b) => (!a.label - !b.label) || a.label.localeCompare(b.label));
         const features = selected.map(composite => {
             const [source, identifier] = composite.split('|');
-            const macro = macros.find(m => m.source === source && m.identifier === identifier);
+            const macro = allMacros.find(m => m.source === source && m.identifier === identifier);
             const storedCfg = stored[source]?.[identifier] ?? {};
             const descriptors = this.#genericDescriptors(macro, source, identifier);
             const values = Object.fromEntries(descriptors.map(c => [c.key, storedCfg[c.key] ?? c.default]));
-            const options = descriptors.filter(c => !c.showIf || c.showIf(values)).map(c => {
-                const value = values[c.key];
-                return this.#buildOption(c, {
-                    name: `flags.cat.genericConfig.${source}.${identifier}.${c.key}`,
-                    value,
-                    configPath: `genericConfig.${source}.${identifier}.${c.key}`,
-                    source,
-                    identifier
-                });
-            });
+            const visible = descriptors.filter(c => !c.showIf || c.showIf(values));
+            const options = visible.map(c => this.#buildOption(c, {
+                name: `flags.cat.genericConfig.${source}.${identifier}.${c.key}`,
+                value: values[c.key],
+                configPath: `genericConfig.${source}.${identifier}.${c.key}`,
+                source,
+                identifier
+            }));
             this.#keepFirstNotice(options);
-            return {id: composite, label: macro?.label ? _loc(macro.label) : identifier, options, groups: this.#groupRepeatedOptions(options)};
+            const label = macro?.label ? _loc(macro.label) : identifier;
+            const byCategory = Map.groupBy(options, (option, index) => visible[index].category);
+            const sections = byCategory.size > 1
+                ? [...byCategory].map(([category, list]) => ({label: category ? `${label}: ${categoryLabel(category)}` : label, groups: this.#groupRepeatedOptions(list)}))
+                : [{label, groups: this.#groupRepeatedOptions(options)}];
+            return {id: composite, label, options, sections};
         });
         return {choices, groups, selected, features};
     }
@@ -1128,6 +1157,7 @@ export default class MedkitApp extends CatApp {
         if (this.#rulesValue !== (this.#document.system?.source?.rules ?? null)) {
             updates['system.source.rules'] = this.#rulesValue;
         }
+        if (!foundry.utils.equals(this.#statusesValue, this.#committedStatuses())) updates.statuses = this.#statusesValue;
         await documentUtils.update(this.#document, updates);
         this.#reacquireDocument();
         this.#hydrateState();
@@ -1681,6 +1711,8 @@ export default class MedkitApp extends CatApp {
         }
         if (name === 'system.source.rules') {
             this.#rulesValue = value;
+        } else if (name === 'statuses') {
+            this.#statusesValue = Array.isArray(value) ? value : [];
         } else if (name === 'selectedSource' || name === 'heroSourcePick') {
             this.#selectedSource = value;
         } else if (inMultiCombobox && name === 'flags.cat.macros') {

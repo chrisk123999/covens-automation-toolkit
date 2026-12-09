@@ -156,7 +156,7 @@ async function grapple(sourceToken, targetToken, {activity, rules, flatDC = acti
     };
     dataUtils.setOrigin(data.sourceEffectData, activity);
     dataUtils.setOrigin(data.targetEffectData, activity);
-    if (conditions.length) data.targetEffectData.flags.cat.conditions = [...conditions];
+    if (conditions.length) data.targetEffectData.statuses = [...new Set([...data.targetEffectData.statuses, ...conditions])];
     await new Events.GrappleEvent(sourceToken, targetToken, constants.grapplePasses.preGrapple, {data}).run();
     genericUtils.setProperty(data.sourceEffectData, 'flags.cat.grapple', {dc: data.dc, reach: data.reach, tokenId: targetToken.id});
     genericUtils.setProperty(data.targetEffectData, 'flags.cat.grapple', {dc : data.dc, reach: data.reach,  tokenId: sourceToken.id, escapeDisadvantage});

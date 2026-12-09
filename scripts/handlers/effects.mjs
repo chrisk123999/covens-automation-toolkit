@@ -1,49 +1,5 @@
 import {constants, Logging} from '../lib/_module.mjs';
 import {actorUtils, animationUtils, combatUtils, documentUtils, effectUtils, genericUtils, itemUtils, workflowUtils} from '../utilities/_module.mjs';
-async function addConditions(effect) {
-    const conditions = effect.flags.cat?.conditions;
-    if (!conditions) return;
-    await genericUtils.sleep(50);
-    return await actorUtils.applyConditions(effect.parent, conditions);
-}
-async function removeConditions(effect) {
-    const conditions = effect.flags.cat?.conditions;
-    if (!conditions?.length) return;
-    const parent = effect.parent;
-    const targetEffects = new Map();
-    conditions.forEach(id => {
-        const cEffect = actorUtils.getEffectByStatusID(parent, id);
-        if (cEffect) targetEffects.set(id, cEffect.id);
-    });
-    if (!targetEffects.size) return;
-    const effects = actorUtils.getEffects(parent);
-    const cids = new Set();
-    effects.forEach(oEffect => {
-        if (oEffect.id === effect.id) return;
-        const otherConditions = effectUtils.getConditions(oEffect);
-        if (otherConditions) {
-            otherConditions.forEach(condId => {
-                if (targetEffects.get(condId) !== oEffect.id) {
-                    cids.add(condId);
-                }
-            });
-        }
-    });
-    const ids = [];
-    conditions.forEach(id => {
-        if (!cids.has(id) && targetEffects.has(id)) {
-            ids.push(targetEffects.get(id));
-        }
-    });
-    if (ids.length) return await documentUtils.deleteEmbeddedDocuments(parent, 'ActiveEffect', ids);
-}
-function nestedConditions(effect) {
-    if (!game.settings.get('cat', 'displayNestedConditions') || !(effect.parent instanceof Actor) || effect.statuses.size < 2) return;
-    const statusId = CONFIG.statusEffects.find(status => status._id === effect.id)?.id;
-    if (!statusId) return;
-    const nested = [...effect.statuses].filter(id => id !== statusId);
-    effect.updateSource({statuses: [statusId], 'flags.cat.conditions': [...(effect.flags.cat?.conditions ?? []), ...nested]});
-}
 function applyActiveEffect(actor, change, current, delta, changes) {
     if (['flags.cat.CR.', 'flags.cat.CV.', 'flags.cat.SR.', 'flags.cat.SV.', 'flags.cat.FR.', 'flags.cat.FV.', 'flags.cat.FF.', 'flags.cat.FI.'].some(key => change.key.startsWith(key))) {
         const existing = genericUtils.getProperty(actor, change.key);
@@ -309,9 +265,6 @@ function difficultTerrain(gridSpace, token, options, found) {
     else ridingPartners(gridSpace, token, options, found);
 }
 export default {
-    addConditions,
-    nestedConditions,
-    removeConditions,
     applyActiveEffect,
     noAnimation,
     effectDescription,

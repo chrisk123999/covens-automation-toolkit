@@ -1,4 +1,5 @@
 import {summonEvents} from '../events/_module.mjs';
+import summonBag from '../handlers/summonBag.mjs';
 import {actorUtils, animationUtils, automationUtils, dialogUtils, distanceUtils, documentUtils, folderUtils, genericUtils, itemUtils, queryUtils, tokenUtils} from '../utilities/_module.mjs';
 import {constants} from './_module.mjs';
 export class SummonsManager {
@@ -135,9 +136,13 @@ export class SummonsManager {
             initiative: summon.initiative,
             dismissAtZero: summon.dismissAtZero,
             placeAlpha: summon.placeAlpha,
-            identifier: summon.identifier
+            identifier: summon.identifier,
+            trackItems: true
         });
-        return await actorUtils.createActor(actorData);
+        const bagItemIds = await summonBag.addItems(summon, actorData);
+        const actor = await actorUtils.createActor(actorData);
+        if (actor && bagItemIds.length) await documentUtils.deleteEmbeddedDocuments(summon.owner, 'Item', bagItemIds);
+        return actor;
     }
     #scaleItem(itemData, {damageNumber, damageDenomination, damageBonus, damageTypes, healingNumber, healingBonus, usesMax} = {}) {
         Object.values(itemData.system.activities ?? {}).forEach(activityData => {
@@ -283,6 +288,7 @@ export class SummonsManager {
     }
     async #deleteSummon(summon, actorId, {preAnimation, postAnimation} = {}) {
         await summonEvents.preDelete(summon);
+        await summonBag.returnItems(summon);
         const effects = [...summon.actor.effects, ...summon.actor.items.contents.flatMap(item => [...item.effects])];
         const orphans = new Set([
             ...effects.flatMap(effect => effect.getDependents()).filter(document => document instanceof foundry.abstract.Document && document.actor !== summon.actor),

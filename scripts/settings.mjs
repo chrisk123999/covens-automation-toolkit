@@ -107,11 +107,6 @@ const settings = {
         default: false,
         menu: 'interface'
     },
-    displayNestedConditions: {
-        type: Boolean,
-        default: false,
-        menu: 'interface'
-    },
     dialogPosition: {
         type: String,
         default: 'center',

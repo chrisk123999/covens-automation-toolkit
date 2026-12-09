@@ -630,9 +630,21 @@ function getRange(item) {
 function isMagical(item) {
     return item?.type === 'spell' || !!item?.system.properties?.has('mgc');
 }
+/**
+ * Whether an item counts as a spell: a spell, or an item with the Spell Feature property. A spell feature is something a
+ * spell grants, such as the breath from Dragon's Breath, that features like Elemental Adept treat as the spell itself.
+ * @param {Item5e} [item]  Item to check.
+ * @returns {boolean}      False when `item` is undefined.
+ * @example
+ * if (!itemUtils.isSpell(workflow.item)) return;
+ */
+function isSpell(item) {
+    return item?.type === 'spell' || !!item?.system.properties?.has('spellFeature');
+}
 export default {
     getRange,
     isMagical,
+    isSpell,
     getBaseWeaponLabel,
     canUseMastery,
     getMasteryLabel,

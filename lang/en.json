@@ -777,7 +777,7 @@
             "Effect": {
                 "Conditions": {
                     "Label": "Conditions",
-                    "Hint": "Conditions applied to the actor while this effect is active."
+                    "Hint": "Conditions this effect gives the actor while it is active."
                 },
                 "DisableCondition": {
                     "Label": "Disable Conditions",
@@ -855,6 +855,17 @@
                 "NoMacros": "No generic features registered.",
                 "NoneSelected": "No generic features selected.",
                 "NoConfig": "No configuration for this feature.",
+                "Unavailable": "Only available on: {documents}",
+                "Documents": {
+                    "item": "Item",
+                    "activity": "Activity",
+                    "activeeffect": "Effect",
+                    "actor": "Actor",
+                    "token": "Token",
+                    "region": "Region",
+                    "scene": "Scene",
+                    "level": "Level"
+                },
                 "IdentifierPlaceholder": "Identifier",
                 "AddIdentifier": "Add identifier"
             },
@@ -1011,6 +1022,9 @@
             "TimerResume": "Resume",
             "SharedTooltip": "Waiting for {user} to roll",
             "Healing": "Healing"
+        },
+        "ItemProperties": {
+            "SpellFeature": "Spell Feature"
         },
         "Senses": {
             "DevilsSight": "Devil's Sight"
@@ -1202,10 +1216,6 @@
             "AutomatedAnimationSounds": {
                 "Name": "Allow Automated Animations Sounds",
                 "Hint": "Keep the Automated Animations sound when a CAT animation overrides its animation. The sound doubles up when the CAT animation has a sound of its own."
-            },
-            "DisplayNestedConditions": {
-                "Name": "Display Nested Conditions",
-                "Hint": "A condition that includes other conditions applies them as their own effects, so each one shows on the token."
             },
             "AnimationPriority": {
                 "Name": "CAT Animations",
@@ -1840,6 +1850,18 @@
                 "Dispositions": {
                     "Hint": "Which tokens the aura reaches."
                 }
+            },
+            "SummonEquipmentBag": {
+                "Label": "Summon Equipment Bag",
+                "Identifiers": {
+                    "Label": "Summoning Features",
+                    "Hint": "Identifiers of the features whose summons use this container. Leave empty to use it for every summon."
+                },
+                "Equip": "Equip on Summon",
+                "Unequip": "Don't Equip on Summon",
+                "Attune": "Attune on Summon",
+                "Unattune": "Don't Attune on Summon",
+                "Loot": "Transfer {items} from {summon} to {owner}?"
             },
             "Summon": {
                 "Activity": {

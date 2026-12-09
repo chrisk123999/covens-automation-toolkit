@@ -1,4 +1,5 @@
 import {constants, Logging} from '../lib/_module.mjs';
+import summonBag from './summonBag.mjs';
 import {activityUtils, actorUtils, animationUtils, automationUtils, compendiumUtils, dialogUtils, distanceUtils, documentUtils, effectUtils, genericUtils, itemUtils, queryUtils, rollUtils, summonUtils, tokenUtils, uiUtils, workflowUtils} from '../utilities/_module.mjs';
 const pendingUses = new Map();
 function getStored(document) {
@@ -214,6 +215,7 @@ async function create(host, activity, {profileId, options = {}, workflowOptions}
     const summons = [];
     const summonActivity = getSummonActivity(activity, config);
     const picked = ['budget', 'one'].includes(config.pick) ? await pickBudget(item, entries, config.pick === 'one' ? {...config, budget: '1'} : config, rollData) : entries;
+    if (picked.length) for (const summon of oldSummons) await summonBag.returnBagItems(summon, {remove: true});
     for (const entry of picked) summons.push(...await createFromEntry(host, activity, entry, {rollData, castData, options, summonActivity, hostileOnParentEnd: config.hostileOnParentEnd, workflowOptions}));
     if (!summons.length) return false;
     const commandIds = getCommandIds(config);

@@ -97,8 +97,6 @@ function getConditions(effect) {
     effect.system.changes.forEach(element => {
         if (validKeys.includes(element.key)) conditions.add(element.value.toLowerCase());
     });
-    const effectConditions = effect.flags.cat?.conditions;
-    if (effectConditions) effectConditions.forEach(c => conditions.add(c.toLowerCase()));
     conditions = conditions.union(effect.statuses ?? new Set());
     return conditions;
 }

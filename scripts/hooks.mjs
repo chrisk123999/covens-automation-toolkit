@@ -1,5 +1,5 @@
 import * as events from './events/_module.mjs';
-import {activities, antimagic, chat, combat, contextmenu, credits, customMacros, effects, quickConditions, sounds, summon, targetRollModes, troubleshooter, updates, welcome} from './handlers/_module.mjs';
+import {activities, antimagic, chat, combat, contextmenu, credits, customMacros, effects, quickConditions, sounds, summon, summonBag, targetRollModes, troubleshooter, updates, welcome} from './handlers/_module.mjs';
 import {animationModules, dae, ddbi, macroautocomplete, tidy5e, vae} from './integration/_modules.mjs';
 import {constants, Events} from './lib/_module.mjs';
 import {legendaryActions} from './mechanics/_module.mjs';
@@ -148,6 +148,7 @@ export function initHooks() {
     Hooks.on(constants.contextMenuHookNames.getSceneContextOptions, contextmenu.appendEntryOption);
     Hooks.on(constants.contextMenuHookNames.getCompendiumContextOptions, contextmenu.appendPackOption);
     Hooks.on(constants.contextMenuHookNames.getSheetItemContextOptions, contextmenu.appendDocumentOption);
+    Hooks.on(constants.contextMenuHookNames.getSheetItemContextOptions, summonBag.contextOptions);
     Hooks.on(constants.contextMenuHookNames.getSheetEffectContextOptions, contextmenu.appendDocumentOption);
     Hooks.on(constants.contextMenuHookNames.getSheetActivityContextOptions, contextmenu.appendActivityOption);
     // Handlers

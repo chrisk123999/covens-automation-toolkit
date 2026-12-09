@@ -3,7 +3,7 @@
 - New Allow Automated Animations Sounds setting in Animations, shown while CAT Animations is set to On & Override. The Automated Animations sound still plays on items a CAT animation overrides.
 - New Heroic Inspiration Rerolls setting in Mechanics. A character with Heroic Inspiration is asked to spend it to reroll a die after an attack, damage roll, saving throw or check.
 - New Legendary Actions Prompt setting in Mechanics. Before a turn ends, the Gamemaster is asked whether each other creature with legendary actions left takes one.
-- New Display Nested Conditions interface setting. A condition that includes other conditions applies them as their own effects.
+- Medkit effect conditions are saved as statuses. Re-pick conditions on effects made in earlier versions.
 - Automations limited to a granting species or class now match items whose source carries a D&D Beyond Importer book suffix, and win over an unrestricted automation with the same identifier.
 ## Bug Fixes:
 - Items without a stored identifier match automations by their name again, instead of all showing as outdated and updating into the same automation.
