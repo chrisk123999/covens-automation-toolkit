@@ -372,7 +372,7 @@ function isMagical(document) {
  * @example
  * const effectData = documentUtils.getBaseEffectData(workflow.activity, {
  *     name: workflow.item.name, img: workflow.item.img, origin: workflow.activity.uuid, identifier: 'blessed',
- *     changes: [{key: 'system.bonuses.All-Attacks', type: 'add', value: '1d4'}]
+ *     changes: [{key: 'system.rolls.attack.bonus', type: 'add', value: '1d4'}]
  * });
  */
 function getBaseEffectData(document, {name, img, origin, identifier, changes = [], duration, ...buildOptions} = {}) {

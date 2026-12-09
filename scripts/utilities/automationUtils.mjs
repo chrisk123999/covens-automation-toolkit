@@ -765,19 +765,21 @@ function collectScaleUpdates(item, automation, updates = []) {
     automation ??= getCurrentAutomation(item);
     if (!automation?.scales?.length) return updates;
     const rules = documentUtils.getRules(item);
-    let migratedKey;
+    let migratedKey, warned;
     const warnData = `\n\t(item) ${item.uuid} (source) ${automation.source} (rules) ${automation.rules} (item identifier) ${automation.identifier}`;
+    const warn = name => {
+        warned = true;
+        Logging.addEntry(Logging.WARNING, `${name} is deprecated. Use Scale.itemKey with a value shaped like '${migratedKey}'.${warnData}`);
+    };
     const classIdentifier = getConfigValue(item, 'classIdentifier');
-    if (classIdentifier) {
-        migratedKey = `class:${classIdentifier}`;
-        Logging.addEntry(Logging.WARNING, `classIdentifier is deprecated. Use Scale.itemKey with a value shaped like '${migratedKey}'.${warnData}`);
-    }
     const subclassIdentifier = getConfigValue(item, 'subclassIdentifier');
-    if (subclassIdentifier) {
-        migratedKey = `subclass:${subclassIdentifier}`;
-        Logging.addEntry(Logging.WARNING, `subclassIdentifier is deprecated. Use Scale.itemKey with a value shaped like '${migratedKey}'.${warnData}`);
-    }
+    if (subclassIdentifier)  migratedKey = `subclass:${subclassIdentifier}`;
+    else if (classIdentifier) migratedKey = `class:${classIdentifier}`;
     automation.scales.forEach(scaleData => {
+        if (!scaleData.itemKey && !warned) {
+            if (subclassIdentifier) warn('subclassIdentifier');
+            else if (classIdentifier) warn('classIdentifier');
+        }
         const itemKey = scaleData.itemKey || migratedKey;
         const scale = constants.scales.getScaleByIdentifier(scaleData.identifier, {rules, source: scaleData.source, itemKey});
         if (!scale) return Logging.addEntry(Logging.WARNING, `Failed to locate an advancement scale.${warnData} (scale identifier) ${scaleData.identifier} (itemKey) ${itemKey}`);
