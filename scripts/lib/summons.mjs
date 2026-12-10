@@ -341,7 +341,8 @@ export class SummonsManager {
         const summonWidth = summon.actor.prototypeToken.width;
         const crosshairsConfig = {
             icon: summonImg,
-            size: distanceUtils.fromGridSpaces(token.scene, summonWidth) / 2
+            size: distanceUtils.fromGridSpaces(token.scene, summonWidth) / 2,
+            resolution: summonWidth % 2 ? 1 : -1
         };
         const result = await tokenUtils.aimDestinationAs(userId, token, {range, crosshairsConfig});
         if (!result || result.cancelled) return;

@@ -6,7 +6,7 @@ const SPECIAL_DURATION_GROUPS = {
     Workflow: ['endOfWorkflow', 'forceSave', 'dealtDamage', 'damaged', 'damagedByAlly', 'damagedByEnemy', 'damagedBySourceOrAlly', 'damagedBySourceAlly', 'hitByAnotherCreature', 'attackedByAnotherCreature', 'hitBySource', 'attackedBySource', 'missedBySource'],
     Turn: ['turnStart', 'turnEnd'],
     Movement: ['moveFinished', 'zeroSpeed'],
-    HitPoints: ['tempHP', 'tempMaxHP'],
+    HitPoints: ['tempHP', 'tempMaxHP', 'aboveZeroHP'],
     Grapple: ['grappleEnded']
 };
 
