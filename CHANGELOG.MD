@@ -5,9 +5,19 @@
 - New Legendary Actions Prompt setting in Mechanics. Before a turn ends, the Gamemaster is asked whether each other creature with legendary actions left takes one.
 - Medkit effect conditions are saved as statuses. Re-pick conditions on effects made in earlier versions.
 - Automations limited to a granting species or class now match items whose source carries a D&D Beyond Importer book suffix, and win over an unrestricted automation with the same identifier.
+- New "Hit points above 0" effect special duration.
+- New Exclude Creature Types option on the `aura` generic.
+- New generic macro: `summonEquipmentBag`, set on a container. A summon spawns carrying the bag's contents, and they return to the bag when it is dismissed or replaced.
+  - Items in the bag have Equip and Attune toggles in their context menu, which set their state on the summon.
+  - When a summon is dismissed, its owner is asked whether to take any loot it picked up. The loot goes into the bag.
 ## Bug Fixes:
+- Dice added partway through a roll, such as `(1 + 1)d6`, no longer prompt on digital rolls, and otherwise prompt whoever fulfills manual rolls.
+- Summon placement measures range from the summoner's nearest space and snaps to the summon's size. Large summoners can place a Medium summon right next to them.
 - Items without a stored identifier match automations by their name again, instead of all showing as outdated and updating into the same automation.
 - Updating a feature that casts a spell removes the cached spell left over from its old activity. Those leftovers no longer stay outdated after reporting a successful update.
+## API Update Notes:
+- `flags.cat.ignoreSpecialDuration` on an item lists effect identifiers whose CAT special durations it does not trigger.
+- New `workflowUtils.dropToZero` drops tokens to 0 hit points.
 
 # 0.1.13 Release:
 ## Update Notes:

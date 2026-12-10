@@ -203,8 +203,8 @@ function testPair(entry, target, positions) {
     }
     const distance = measure(entry.token, target, positions);
     if (distance > entry.radius) return;
-    const {creatureTypes, sourceStatuses} = entry.descriptor;
-    if (creatureTypes?.length && entry.token !== target && !creatureTypes.includes(actorUtils.typeOrRace(target.actor))) return;
+    const {creatureTypes, invertCreatureTypes, sourceStatuses} = entry.descriptor;
+    if (creatureTypes?.length && entry.token !== target && creatureTypes.includes(actorUtils.typeOrRace(target.actor)) === !!invertCreatureTypes) return;
     if (sourceStatuses?.length) {
         const active = sourceStatuses.filter(status => target.actor.statuses.has(status));
         if (!active.length || !actorUtils.hasStatusFromActor(target.actor, active, entry.token.actor)) return;

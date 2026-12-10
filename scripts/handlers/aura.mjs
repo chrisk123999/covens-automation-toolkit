@@ -36,6 +36,7 @@ function descriptor({document}) {
         sourceDisable: config.sourceDisable,
         targetDisable: config.targetDisable,
         creatureTypes: config.creatureTypes,
+        invertCreatureTypes: config.invertCreatureTypes,
         sourceStatuses: config.sourceStatuses,
         walls: config.walls,
         effect: config.effect,
@@ -109,6 +110,13 @@ const aura = {
             label: 'CAT.Config.CreatureTypes',
             hint: 'CAT.Macros.Aura.CreatureTypes.Hint',
             get options() { return constants.creatureTypeOptions; }
+        },
+        invertCreatureTypes: {
+            default: false,
+            type: 'checkbox',
+            category: 'behavior',
+            label: 'CAT.Macros.Aura.InvertCreatureTypes.Label',
+            hint: 'CAT.Macros.Aura.InvertCreatureTypes.Hint'
         },
         sourceStatuses: {
             default: [],

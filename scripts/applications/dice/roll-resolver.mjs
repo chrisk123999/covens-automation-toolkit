@@ -37,10 +37,10 @@ export default class CatRollResolver extends RollResolver {
         this.#timer.setPaused(paused, left);
     }
 
-    async #awaitLocal(id) {
+    async #awaitLocal(id, fulfill = () => super.awaitFulfillment()) {
         if (id) CatRollResolver.active.set(id, this);
         const wait = this.#beginWait();
-        await super.awaitFulfillment();
+        await fulfill();
         wait?.end();
         if (id) CatRollResolver.active.delete(id);
     }
@@ -173,23 +173,35 @@ export default class CatRollResolver extends RollResolver {
         return roll.options?.minimum === 99 || roll.options?.maximum === 1;
     }
 
+    #isDigital() {
+        return CatRollResolver.isAutoResult(this.roll) || (!this._forcePrompt && (this.#isDamage() || !this.#checkPreferences()));
+    }
+
+    async addTerm(term) {
+        if (this.#isDigital()) return;
+        await this.#fulfill([term], id => this.#awaitLocal(id, () => super.addTerm(term)));
+    }
+
     async awaitFulfillment() {
-        if (CatRollResolver.isAutoResult(this.roll)) return this.#digitalRoll();
-        if (!this._forcePrompt) {
-            if (this.#isDamage()) return this.#digitalRoll();
-            if (!this.#checkPreferences()) return this.#digitalRoll();
-        }
+        if (this.#isDigital()) return this.#digitalRoll();
+        await this.#fulfill(this.roll.terms, id => this.#awaitLocal(id));
+        return this.#digitalRoll();
+    }
+
+    async #fulfill(terms, awaitLocal) {
         const gm = game.users.activeGM && queryUtils.gmUser();
         const remote = gm && !queryUtils.isTheGM();
         const mode = remote ? game.settings.get('cat', 'manualRollsFulfiller') : 'player';
         const gmOnly = mode === 'gm';
         const shared = mode === 'both';
-        if (!gmOnly && !shared) return this.#awaitLocal();
-        const fulfillable = Roll.defaultImplementation.identifyFulfillableTerms(this.roll.terms);
+        if (!gmOnly && !shared) return awaitLocal();
+        const fulfillable = Roll.defaultImplementation.identifyFulfillableTerms(terms);
         if (!fulfillable.length) return;
+        this._submitted = false;
         const id = foundry.utils.randomID();
         this._peer = {user: gm, id};
-        const data = {roll: this.roll.toJSON(), label: this.#contextLabel(), info: fulfillable.map(term => this._termInfo?.get(term) ?? null), damage: this.#isDamage(), id, user: game.user.name, userId: game.user.id, mode};
+        const roll = terms === this.roll.terms ? this.roll : Roll.defaultImplementation.fromTerms(terms);
+        const data = {roll: roll.toJSON(), label: this.#contextLabel(), info: fulfillable.map(term => this._termInfo?.get(term) ?? null), damage: this.#isDamage(), id, user: game.user.name, userId: game.user.id, mode};
         let results;
         const answered = values => values?.some(entry => entry.length);
         const apply = values => fulfillable.forEach((term, i) => {
@@ -216,10 +228,9 @@ export default class CatRollResolver extends RollResolver {
             if (left) genericUtils.notify('CAT.Manual.GMDisconnected', {type: 'warn'});
             else if (answered(results)) apply(results);
         } else {
-            await this.#awaitLocal(id);
+            await awaitLocal(id);
             if (!answered(results)) queryUtils.query('manualRollCancel', gm, {id}).catch(() => {});
         }
-        return this.#digitalRoll();
     }
 
     #checkPreferences() {

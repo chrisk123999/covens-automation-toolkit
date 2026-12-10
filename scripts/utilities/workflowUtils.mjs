@@ -3,7 +3,7 @@
  * rolls and damage while it runs.
  * @module
  */
-import {constants, Logging} from '../lib/_module.mjs';
+import {constants} from '../lib/_module.mjs';
 import {activityUtils, actorUtils, dialogUtils, distanceUtils, documentUtils, genericUtils, itemUtils, queryUtils, rollUtils} from './_module.mjs';
 /**
  * Midi workflow options that roll the attack automatically and skip the damage prompt. The attack prompt still follows
@@ -946,6 +946,19 @@ async function applyDamage(tokens, value, damageType, {properties = []} = {}) {
     return await MidiQOL.applyTokenDamage([{value, type: damageType, properties: new Set(properties)}], value, tokens);
 }
 /**
+ * Drop tokens to 0 hit points by applying untyped damage equal to their current and temporary hit points.
+ * @param {foundry.documents.TokenDocument[]|Set<foundry.documents.TokenDocument>} tokens  Tokens to drop.
+ * @returns {Promise<void>}
+ * @example
+ * await workflowUtils.dropToZero(workflow.failedSaves.documents);
+ */
+async function dropToZero(tokens) {
+    await Promise.all(Array.from(tokens).filter(token => token.actor.system.attributes.hp.value > 0).map(token => {
+        const {value, temp} = token.actor.system.attributes.hp;
+        return applyDamage([token], value + (temp ?? 0), 'none');
+    }));
+}
+/**
  * Replace the workflow's targets and set the same tokens as a user's canvas targets. Another user's targets are set on
  * their client through a query.
  * @param {MidiQOL.Workflow} workflow  Workflow in progress.
@@ -1220,6 +1233,7 @@ export default {
     rerollDamageDice,
     rerollKeepDamage,
     applyDamage,
+    dropToZero,
     applyWorkflowDamage,
     updateTargets,
     removeTargets,

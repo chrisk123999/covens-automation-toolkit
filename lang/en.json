@@ -811,6 +811,7 @@
                     "zeroSpeed": "Speed reduced to zero",
                     "tempHP": "Temporary HP lost",
                     "tempMaxHP": "Temporary max HP lost",
+                    "aboveZeroHP": "Hit points above 0",
                     "grappleEnded": "Grapple ended",
                     "toolCheck": "Any tool",
                     "Groups": {
@@ -1843,6 +1844,10 @@
                 },
                 "CreatureTypes": {
                     "Hint": "Only tokens of these creature types are affected. The source itself is unaffected by this check."
+                },
+                "InvertCreatureTypes": {
+                    "Label": "Exclude Creature Types",
+                    "Hint": "Tokens of the chosen creature types are unaffected instead of being the only ones affected."
                 },
                 "Effect": {
                     "Hint": "Effect on this item copied onto every token inside the aura. Write @auraValue in a change value to insert the aura value."

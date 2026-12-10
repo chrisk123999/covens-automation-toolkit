@@ -106,9 +106,11 @@ const stageSides = Object.values(specialDurationTriggers).reduce((sides, {stage,
 }, {});
 const expiry = () => ({options: {'expiry-reason': 'cat:specialDuration'}});
 async function expireBySpecialDuration(actor, side, stage, context) {
+    const ignored = context.workflow?.item?.flags.cat?.ignoreSpecialDuration;
     await Promise.all(actorUtils.getEffects(actor, {includeItemEffects: true}).map(async effect => {
         const keys = effect.flags.cat?.specialDuration;
         if (!keys?.length) return;
+        if (ignored?.includes(effect.flags.cat?.identifier)) return;
         let originActivity;
         const origin = () => originActivity ??= effectUtils.getOriginActivity(effect);
         for (const key of keys) {
@@ -182,12 +184,13 @@ function isCombatTurn(actor, token) {
     if (!token) return false;
     return combatUtils.isOwnTurn(token);
 }
-async function specialDurationHitPoints(actor, updates) {
+async function specialDurationHitPoints(actor, updates, options) {
     const hp = updates.system?.attributes?.hp;
     if (!hp) return;
     const validTypes = [];
     if (hp.temp === 0) validTypes.push('tempHP');
     if (hp.tempmax === 0) validTypes.push('tempMaxHP');
+    if (hp.value > 0 && options?.dnd5e?.hp?.value <= 0) validTypes.push('aboveZeroHP');
     if (!validTypes.length) return;
     await Promise.all(actorUtils.getEffects(actor, {includeItemEffects: true}).map(async effect => {
         const specialDurations = effect.flags.cat?.specialDuration;

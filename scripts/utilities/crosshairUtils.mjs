@@ -139,11 +139,20 @@ async function aimCrosshair({token, maxRange, crosshairsConfig, centerpoint, dra
         widthAdjust += canvas.grid.distance * Math.floor(actualHalf);
         if (!fudgeDistance && (widthAdjust !== actualHalf * canvas.grid.distance)) fudgeDistance = canvas.grid.distance / 2;
     }
+    const fromToken = !centerpoint;
     centerpoint = centerpoint ?? token.getCenterPoint();
     const origin = {x: centerpoint.x, y: centerpoint.y, elevation: token.elevation};
+    const occupied = squareGrid && fromToken && crosshairsConfig.size ? token.getOccupiedGridSpaceOffsets().map(offset => canvas.grid.getCenterPoint(offset)) : undefined;
+    const span = occupied && {
+        minX: Math.min(...occupied.map(point => point.x)),
+        maxX: Math.max(...occupied.map(point => point.x)),
+        minY: Math.min(...occupied.map(point => point.y)),
+        maxY: Math.max(...occupied.map(point => point.y))
+    };
     const level = token?.parent.levels.get(token.level);
     const tokenSizeIndex = getSizeIndex(token);
-    const footprint = {w: (token.width ?? 1) * canvas.grid.size, h: (token.height ?? 1) * canvas.grid.size};
+    const footprintSpaces = crosshairsConfig.size ? distanceUtils.convertDistance(canvas.scene, crosshairsConfig.size) * 2 / canvas.grid.distance : undefined;
+    const footprint = {w: (footprintSpaces ?? token.width ?? 1) * canvas.grid.size, h: (footprintSpaces ?? token.height ?? 1) * canvas.grid.size};
     let drawing;
     let elevation;
     const isOverlapping = ({x, y}) => {
@@ -157,7 +166,8 @@ async function aimCrosshair({token, maxRange, crosshairsConfig, centerpoint, dra
         last = {x, y};
         elevation = getElevation?.(crosshairs);
         const measured = {x, y, elevation: elevation ?? ringElevation ?? origin.elevation};
-        const distance = Math.max(0, canvas.grid.measurePath([origin, measured]).distance.toNearest(0.1) - widthAdjust - fudgeDistance);
+        const start = span ? {...canvas.grid.getCenterPoint(canvas.grid.getOffset({x: Math.clamp(x, span.minX, span.maxX), y: Math.clamp(y, span.minY, span.maxY)})), elevation: origin.elevation} : origin;
+        const distance = Math.max(0, canvas.grid.measurePath([start, measured]).distance.toNearest(0.1) - widthAdjust - fudgeDistance);
         const blocked = (maxRange && distance > maxRange)
                 || (checkOverlap && isOverlapping(measured))
                 || (level && !ignoreWalls && CONFIG.Canvas.polygonBackends.move.testCollision(token.getCenterPoint(), {x, y}, {type: 'move', mode: 'any', level}))
