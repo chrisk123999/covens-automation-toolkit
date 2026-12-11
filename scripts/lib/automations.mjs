@@ -201,6 +201,7 @@ export class RegisteredAutomations {
             if (automation.monsterIdentifier && automation.monsterIdentifier !== monsterIdentifier) return false;
             if (type && type !== automation.type) return false;
             if (monsterIdentifier && featType !== 'class' && automation.featType === 'class') return false;
+            if (featType && featType !== 'monster' && automation.featType === 'monster') return false;
             if (sourceType && automation.sourceType && automation.sourceType !== sourceType && !sourceType.startsWith(automation.sourceType + '-')) return false;
             return true;
         };

@@ -1,4 +1,4 @@
-# 1.0.0 Release:
+# 0.1.14 Release:
 ## Update Notes:
 - New Allow Automated Animations Sounds setting in Animations, shown while CAT Animations is set to On & Override. The Automated Animations sound still plays on items a CAT animation overrides.
 - New Heroic Inspiration Rerolls setting in Mechanics. A character with Heroic Inspiration is asked to spend it to reroll a die after an attack, damage roll, saving throw or check.
@@ -14,9 +14,12 @@
 - Dice added partway through a roll, such as `(1 + 1)d6`, no longer prompt on digital rolls, and otherwise prompt whoever fulfills manual rolls.
 - Summon placement measures range from the summoner's nearest space and snaps to the summon's size. Large summoners can place a Medium summon right next to them.
 - Items without a stored identifier match automations by their name again, instead of all showing as outdated and updating into the same automation.
+- Class and species features no longer match monster feature automations with the same identifier.
 - Updating a feature that casts a spell removes the cached spell left over from its old activity. Those leftovers no longer stay outdated after reporting a successful update.
 ## API Update Notes:
 - `flags.cat.ignoreSpecialDuration` on an item lists effect identifiers whose CAT special durations it does not trigger.
+- Movement macros receive the move's `waypoints`.
+- `flags.cat.moveThroughCreatures` lets an actor move through and stop in hostile creatures' spaces.
 - New `workflowUtils.dropToZero` drops tokens to 0 hit points.
 
 # 0.1.13 Release:

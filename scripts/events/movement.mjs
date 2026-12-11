@@ -95,16 +95,16 @@ async function moveToken(token, movement, options, user) {
     let previousRegions = token.parent.regions.filter(region => token.testInsideRegion(region, movement.origin));
     const action = movement.passed.waypoints.at(-1).action;
     const teleport = CONFIG.Token.movement.actions[action]?.teleport;
+    const waypoints = [movement.origin, ...movement.passed.waypoints];
     await movementPromise;
     if (!ignore) {
         if (!skipMove) {
-            await new Events.MovementEvent(token, constants.movementPasses.moved, {action, options: eventOptions, origin: movement.origin, teleport}).run();
+            await new Events.MovementEvent(token, constants.movementPasses.moved, {action, options: eventOptions, origin: movement.origin, teleport, waypoints}).run();
         }
         const currentRegions = Array.from(token.regions);
         const leavingRegions = previousRegions.filter(i => !currentRegions.includes(i));
         const enteringRegions = currentRegions.filter(i => !previousRegions.includes(i));
         const stayingRegions = previousRegions.filter(i => currentRegions.includes(i));
-        const waypoints = [movement.origin, ...movement.passed.waypoints];
         const enteredAndLeftRegions = teleport ? [] : token.parent.regions.filter(region => !previousRegions.includes(region) && !currentRegions.includes(region) && token.segmentizeRegionMovementPath(region, waypoints).some(segment => segment.type === CONST.REGION_MOVEMENT_SEGMENTS.ENTER));
         await regions.updateRegionEffects(token, currentRegions);
         if (leavingRegions.length) {
