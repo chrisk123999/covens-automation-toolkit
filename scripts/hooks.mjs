@@ -8,7 +8,7 @@ export function readyHooks() {
     // Handlers
     Hooks.on(constants.miscHookNames.itemUseActivitySelect, activities.hiddenActivities);
     Hooks.on('dnd5e.determineOccupiedGridSpaceDifficult', effects.difficultTerrain);
-    Hooks.on('dnd5e.determineOccupiedGridSpaceBlocking', effects.ridingPartners);
+    Hooks.on('dnd5e.determineOccupiedGridSpaceBlocking', effects.creatureBlocking);
     Hooks.on(constants.miscHookNames.preUseActivity, summon.preUseActivity);
     Hooks.on('dnd5e.preSummon', summon.preSummon);
     Hooks.on(constants.workflowHookNames.rollFinished, summon.rollFinished);

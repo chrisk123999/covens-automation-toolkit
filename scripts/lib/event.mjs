@@ -559,10 +559,11 @@ class TokenDamageWorkflowEvent extends WorkflowEvent {
     }
 }
 class MovementEvent extends CatEvent {
-    constructor(token, pass, {options, origin, destination, animation, range, sourceToken, action, teleport} = {}) {
+    constructor(token, pass, {options, origin, destination, animation, range, sourceToken, action, teleport, waypoints} = {}) {
         super(pass);
         this.name = 'Movement';
         this.origin = origin;
+        this.waypoints = waypoints;
         this.trigger = Triggers.MoveTrigger;
         this.options = options;
         this.destination = destination;
@@ -583,7 +584,8 @@ class MovementEvent extends CatEvent {
             range: this.range,
             sourceToken: this.sourceToken,
             teleport: this.teleport,
-            action: this.action
+            action: this.action,
+            waypoints: this.waypoints
         };
     }
 }

@@ -263,6 +263,10 @@ function rides(rider, mount) {
 function ridingPartners(gridSpace, token, options, found) {
     for (const other of found) if (rides(other, token) || rides(token, other)) found.delete(other);
 }
+function creatureBlocking(gridSpace, token, options, found) {
+    if (token.actor?.flags.cat?.moveThroughCreatures) found.clear();
+    else ridingPartners(gridSpace, token, options, found);
+}
 function difficultTerrain(gridSpace, token, options, found) {
     if (token.actor?.flags.cat?.ignoreDifficultTerrain?.tokens) found.clear();
     else ridingPartners(gridSpace, token, options, found);
@@ -287,5 +291,6 @@ export default {
     unhideActivities,
     rehideActivities,
     difficultTerrain,
-    ridingPartners
+    ridingPartners,
+    creatureBlocking
 };
