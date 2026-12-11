@@ -1,4 +1,4 @@
-# 1.0.0 Release:
+# 0.1.14 Release:
 ## Update Notes:
 - New Allow Automated Animations Sounds setting in Animations, shown while CAT Animations is set to On & Override. The Automated Animations sound still plays on items a CAT animation overrides.
 - New Heroic Inspiration Rerolls setting in Mechanics. A character with Heroic Inspiration is asked to spend it to reroll a die after an attack, damage roll, saving throw or check.
