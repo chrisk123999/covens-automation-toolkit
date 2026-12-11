@@ -1,3 +1,7 @@
+# 1.0.0 Release:
+## Update Notes:
+- Monster feature automations now match a monster's natural weapon with the same identifier, or any weapon when the automation is for that monster. Applying the automation turns the weapon into a monster feature.
+
 # 0.1.14 Release:
 ## Update Notes:
 - New Allow Automated Animations Sounds setting in Animations, shown while CAT Animations is set to On & Override. The Automated Animations sound still plays on items a CAT animation overrides.
