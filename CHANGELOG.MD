@@ -15,6 +15,7 @@
 - Summon placement measures range from the summoner's nearest space and snaps to the summon's size. Large summoners can place a Medium summon right next to them.
 - Items without a stored identifier match automations by their name again, instead of all showing as outdated and updating into the same automation.
 - Class and species features no longer match monster feature automations with the same identifier.
+- With CAT Animations set to On & Override, Automated Animations active effect animations no longer play on effects from items a CAT animation overrides.
 - Updating a feature that casts a spell removes the cached spell left over from its old activity. Those leftovers no longer stay outdated after reporting a successful update.
 ## API Update Notes:
 - `flags.cat.ignoreSpecialDuration` on an item lists effect identifiers whose CAT special durations it does not trigger.

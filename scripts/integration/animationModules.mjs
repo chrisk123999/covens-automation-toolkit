@@ -23,19 +23,30 @@ function overridesAABLFX(item) {
 function workflowStart(data) {
     if (overridesAABLFX(data.item) && !game.settings.get('cat', 'automatedAnimationSounds')) data.stopWorkflow = true;
 }
+function sourceItem(document) {
+    if (!(document instanceof ActiveEffect)) return document;
+    if (document.parent instanceof Item) return document.parent;
+    const origin = fromUuidSync(document.origin, {strict: false});
+    if (origin instanceof ActiveEffect) return origin === document ? undefined : sourceItem(origin);
+    return origin instanceof Item ? origin : origin?.item;
+}
 /**
- * Reduce an Automated Animations animation to its sound when the item plays a CAT animation.
+ * Reduce an Automated Animations animation to its sound when the item, or the item an active effect came from, plays a
+ * CAT animation. Without the sounds setting, active effect animations from such items are removed entirely.
  * @param {object} handler The Automated Animations handler.
  * @param {object} data The Automated Animations animation data.
  */
 function preDataSanitize(handler, data) {
-    if (!game.settings.get('cat', 'automatedAnimationSounds') || !overridesAABLFX(handler.item)) return;
-    if (!data.soundOnly?.sound?.enable) {
+    if (!overridesAABLFX(sourceItem(handler.item))) return;
+    if (!game.settings.get('cat', 'automatedAnimationSounds')) {
+        delete data.soundOnly;
+    } else if (!data.soundOnly?.sound?.enable) {
         const sound = [data.primary, data.secondary].find(section => section?.sound?.enable)?.sound;
         if (sound) genericUtils.setProperty(data, 'soundOnly.sound', sound);
     }
     Hooks.once(constants.miscHookNames.aaPreAnimationStart, sanitizedData => {
         for (const key of ['macro', 'primary', 'secondary', 'sourceFX', 'tokenFX']) sanitizedData[key] = false;
+        handler.sourceToken = null;
     });
 }
 /**
