@@ -126,15 +126,22 @@
     margin-right: var(--cat-space-xs);
 }
 
+.cat-combobox-tags {
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: 0.2rem;
+}
+
 .cat-combobox-tag {
     font-variant-numeric: tabular-nums;
     flex: 0 0 auto;
-    padding: 0.05rem 0.4rem;
+    padding: 0.25rem 0.4rem;
     border: 1px solid var(--cat-border-light);
     border-radius: var(--cat-radius-sm);
     color: var(--cat-text-muted);
     font-size: 0.75em;
     line-height: 1.4;
+    text-box: trim-both cap alphabetic;
     text-transform: uppercase;
     letter-spacing: 0.02em;
     white-space: nowrap;
@@ -200,6 +207,7 @@
             color: var(--cat-border-focus);
         }
 
+        .cat-combobox-tags,
         .cat-combobox-tag {
             flex: 0 0 auto;
         }

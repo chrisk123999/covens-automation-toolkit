@@ -43,7 +43,9 @@ export default class CatMultiCombobox extends foundry.applications.elements.Adop
                 search: o.dataset.search?.toLowerCase() ?? '',
                 image: o.dataset.image ?? '',
                 invert: !!o.dataset.invert,
-                tag: o.dataset.tag ?? '',
+                tags: o.dataset.tags ? o.dataset.tags.split(',') : [o.dataset.tag].filter(Boolean),
+                disabled: o.disabled,
+                tooltip: o.dataset.tooltip ?? '',
                 group: o.closest('optgroup')?.getAttribute('label') ?? '',
                 weight: Number(o.dataset.weight) || 1,
                 max: o.dataset.max != null ? Number(o.dataset.max) : null
@@ -135,7 +137,8 @@ export default class CatMultiCombobox extends foundry.applications.elements.Adop
             const isSelected = this.#selected.has(o.value);
             if (isSelected) li.classList.add('selected');
             const wouldExceed = this.#maxTotal != null && (this.#totalAmount() + o.weight) > this.#maxTotal;
-            if (!isSelected && wouldExceed) li.classList.add('cat-combobox-disabled');
+            if (!isSelected && (wouldExceed || o.disabled)) li.classList.add('cat-combobox-disabled');
+            if (o.tooltip) li.dataset.tooltip = o.tooltip;
             if (o.image) {
                 const img = document.createElement('img');
                 if (o.invert) img.classList.add('cat-svg-color-invert');
@@ -152,12 +155,7 @@ export default class CatMultiCombobox extends foundry.applications.elements.Adop
             const span = document.createElement('span');
             span.textContent = o.label;
             li.append(span);
-            if (o.tag) {
-                const tag = document.createElement('span');
-                tag.className = 'cat-combobox-tag';
-                tag.textContent = o.tag;
-                li.append(tag);
-            }
+            if (o.tags.length) li.append(this.#tagsElement(o.tags));
             if (this.#selected.has(o.value)) {
                 const check = document.createElement('i');
                 check.className = 'fas fa-check cat-combobox-check';
@@ -167,6 +165,18 @@ export default class CatMultiCombobox extends foundry.applications.elements.Adop
             this.#list.append(li);
         });
         this.#highlighted = 0;
+    }
+
+    #tagsElement(texts) {
+        const tags = document.createElement('span');
+        tags.className = 'cat-combobox-tags';
+        for (const text of texts) {
+            const tag = document.createElement('span');
+            tag.className = 'cat-combobox-tag';
+            tag.textContent = text;
+            tags.append(tag);
+        }
+        return tags;
     }
 
     #renderChips() {
@@ -192,12 +202,7 @@ export default class CatMultiCombobox extends foundry.applications.elements.Adop
             const span = document.createElement('span');
             span.textContent = opt.label;
             chip.append(span);
-            if (opt.tag) {
-                const tag = document.createElement('span');
-                tag.className = 'cat-combobox-tag';
-                tag.textContent = opt.tag;
-                chip.append(tag);
-            }
+            if (opt.tags.length) chip.append(this.#tagsElement(opt.tags));
             if (this.#amountsMode) {
                 const numWrap = document.createElement('div');
                 numWrap.className = 'num';
@@ -281,6 +286,7 @@ export default class CatMultiCombobox extends foundry.applications.elements.Adop
             this.#selected.delete(value);
         } else {
             const opt = this.#options.find(o => o.value === value);
+            if (opt?.disabled) return;
             const w = opt?.weight ?? 1;
             if (this.#maxTotal != null && this.#totalAmount() + w > this.#maxTotal) return;
             this.#selected.set(value, 1);

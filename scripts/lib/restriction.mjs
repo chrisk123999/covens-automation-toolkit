@@ -91,7 +91,10 @@ registerRestriction({
     propertyPath: 'type',
     canInvert: true,
     choices: () => ITEM_TYPES.reduce((acc, key) => (acc[key] = _loc(CONFIG.Item.typeLabels[key]), acc), {}),
-    evaluate: checkList
+    evaluate: (config, context) => {
+        const spellFeature = context.data === undefined && context.item?.type !== 'spell' && itemUtils.isSpell(context.item);
+        return checkList(config, spellFeature ? {...context, data: new Set([context.item.type, 'spell'])} : context);
+    }
 });
 
 registerRestriction({

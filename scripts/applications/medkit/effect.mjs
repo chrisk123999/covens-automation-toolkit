@@ -6,7 +6,7 @@ const SPECIAL_DURATION_GROUPS = {
     Workflow: ['endOfWorkflow', 'forceSave', 'dealtDamage', 'damaged', 'damagedByAlly', 'damagedByEnemy', 'damagedBySourceOrAlly', 'damagedBySourceAlly', 'hitByAnotherCreature', 'attackedByAnotherCreature', 'hitBySource', 'attackedBySource', 'missedBySource'],
     Turn: ['turnStart', 'turnEnd'],
     Movement: ['moveFinished', 'zeroSpeed'],
-    HitPoints: ['tempHP', 'tempMaxHP'],
+    HitPoints: ['tempHP', 'tempMaxHP', 'aboveZeroHP'],
     Grapple: ['grappleEnded']
 };
 
@@ -49,7 +49,7 @@ export default class EffectMedkit extends MedkitApp {
         context.animationCreate = this._animationFlagOption({key: 'effect-animation-create', label: _loc('CAT.MEDKIT.Effect.AnimationCreate.Label'), hint: _loc('CAT.MEDKIT.Effect.AnimationCreate.Tooltip'), path: 'animation.create', macroKey: 'create'});
         context.animationDelete = this._animationFlagOption({key: 'effect-animation-delete', label: _loc('CAT.MEDKIT.Effect.AnimationDelete.Label'), hint: _loc('CAT.MEDKIT.Effect.AnimationDelete.Tooltip'), path: 'animation.delete', macroKey: 'delete'});
 
-        const pickedConditions = new Set(flags.conditions ?? []);
+        const pickedConditions = new Set(this._getStatusesValue());
         context.conditionChoices = constants.statusOptions
             .map(({value, label}) => ({value, label}))
             .sort((a, b) => a.label.localeCompare(b.label, 'en', {sensitivity: 'base'}))

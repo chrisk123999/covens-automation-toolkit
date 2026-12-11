@@ -160,6 +160,16 @@ const settings = {
         default: true,
         menu: 'mechanics'
     },
+    heroicInspiration: {
+        type: Boolean,
+        default: false,
+        menu: 'mechanics'
+    },
+    legendaryActionsPrompt: {
+        type: Boolean,
+        default: false,
+        menu: 'mechanics'
+    },
     devilsSightSense: {
         type: Boolean,
         default: true,
@@ -176,6 +186,12 @@ const settings = {
             off: 'CAT.Settings.AnimationPriority.Off'
         },
         menu: 'animations'
+    },
+    automatedAnimationSounds: {
+        type: Boolean,
+        default: false,
+        menu: 'animations',
+        visibleWhen: {key: 'animationPriority', value: 'cat'}
     },
     soundEffects: {
         type: Boolean,

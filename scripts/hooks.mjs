@@ -1,13 +1,14 @@
 import * as events from './events/_module.mjs';
-import {activities, antimagic, chat, combat, contextmenu, credits, customMacros, effects, quickConditions, sounds, summon, targetRollModes, troubleshooter, updates, welcome} from './handlers/_module.mjs';
+import {activities, antimagic, chat, combat, contextmenu, credits, customMacros, effects, quickConditions, sounds, summon, summonBag, targetRollModes, troubleshooter, updates, welcome} from './handlers/_module.mjs';
 import {animationModules, dae, ddbi, macroautocomplete, tidy5e, vae} from './integration/_modules.mjs';
 import {constants, Events} from './lib/_module.mjs';
+import {legendaryActions} from './mechanics/_module.mjs';
 import {dialogUtils, queryUtils} from './utilities/_module.mjs';
 export function readyHooks() {
     // Handlers
     Hooks.on(constants.miscHookNames.itemUseActivitySelect, activities.hiddenActivities);
     Hooks.on('dnd5e.determineOccupiedGridSpaceDifficult', effects.difficultTerrain);
-    Hooks.on('dnd5e.determineOccupiedGridSpaceBlocking', effects.ridingPartners);
+    Hooks.on('dnd5e.determineOccupiedGridSpaceBlocking', effects.creatureBlocking);
     Hooks.on(constants.miscHookNames.preUseActivity, summon.preUseActivity);
     Hooks.on('dnd5e.preSummon', summon.preSummon);
     Hooks.on(constants.workflowHookNames.rollFinished, summon.rollFinished);
@@ -21,6 +22,7 @@ export function readyHooks() {
     Hooks.on(constants.miscHookNames.daeSetFieldData, dae.addFlags);
     Hooks.on(constants.miscHookNames.vaeCreateEffectButtons, vae.createEffectButton);
     Hooks.on(constants.miscHookNames.aaWorkflowStart, animationModules.workflowStart);
+    Hooks.on(constants.miscHookNames.aaPreDataSanitize, animationModules.preDataSanitize);
     Hooks.on(constants.miscHookNames.preUseActivity, animationModules.preUseActivity);
     Hooks.on('preCreateSequencerSound', sounds.preCreate);
     Hooks.on('createSequencerSound', sounds.started);
@@ -98,6 +100,7 @@ export function readyHooks() {
     Hooks.on(constants.itemHookNames.preUpdateItem, events.itemEvents.preUpdateItem);
     Hooks.on(constants.itemHookNames.preCreateItem, events.itemEvents.preCreateItem);
     Hooks.once(constants.auraHookNames.catReady, troubleshooter.resumeRecording);
+    Hooks.on(constants.combatHookNames.preUpdateCombat, legendaryActions.preUpdateCombat);
     if (queryUtils.isTheGM()) {
         // Combat Events
         Hooks.on(constants.combatHookNames.preUpdateCombat, events.combatEvents.preUpdateCombat);
@@ -145,6 +148,7 @@ export function initHooks() {
     Hooks.on(constants.contextMenuHookNames.getSceneContextOptions, contextmenu.appendEntryOption);
     Hooks.on(constants.contextMenuHookNames.getCompendiumContextOptions, contextmenu.appendPackOption);
     Hooks.on(constants.contextMenuHookNames.getSheetItemContextOptions, contextmenu.appendDocumentOption);
+    Hooks.on(constants.contextMenuHookNames.getSheetItemContextOptions, summonBag.contextOptions);
     Hooks.on(constants.contextMenuHookNames.getSheetEffectContextOptions, contextmenu.appendDocumentOption);
     Hooks.on(constants.contextMenuHookNames.getSheetActivityContextOptions, contextmenu.appendActivityOption);
     // Handlers

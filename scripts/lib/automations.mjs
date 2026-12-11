@@ -201,7 +201,8 @@ export class RegisteredAutomations {
             if (automation.monsterIdentifier && automation.monsterIdentifier !== monsterIdentifier) return false;
             if (type && type !== automation.type) return false;
             if (monsterIdentifier && featType !== 'class' && automation.featType === 'class') return false;
-            if (sourceType && automation.sourceType && automation.sourceType !== sourceType) return false;
+            if (featType && featType !== 'monster' && automation.featType === 'monster') return false;
+            if (sourceType && automation.sourceType && automation.sourceType !== sourceType && !sourceType.startsWith(automation.sourceType + '-')) return false;
             return true;
         };
         const isMonsterMatch = automation => !!monsterIdentifier && automation.monsterIdentifier === monsterIdentifier;
@@ -212,13 +213,9 @@ export class RegisteredAutomations {
             }
             return results.some(isMonsterMatch) ? results.filter(isMonsterMatch) : results;
         }
-        let fallback;
-        for (const automation of this.automations.values()) {
-            if (!predicate(automation)) continue;
-            if (!monsterIdentifier || isMonsterMatch(automation)) return automation;
-            fallback ??= automation;
-        }
-        return fallback;
+        const matches = [...this.automations.values()].filter(predicate);
+        const candidates = matches.some(isMonsterMatch) ? matches.filter(isMonsterMatch) : matches;
+        return candidates.find(automation => !!automation.sourceType === !!sourceType) ?? candidates[0];
     }
 
     /**

@@ -30,7 +30,6 @@ function effectAnimations(effect, active) {
 async function createActiveEffect(effect, options, userId) {
     if (!queryUtils.isTheGM()) return;
     if (!(effect.parent instanceof Actor || (effect.parent instanceof Item && effect.parent.actor))) return;
-    if (effect.parent instanceof Actor) await effects.addConditions(effect);
     if (effect.statuses.size) await effects.specialDurationConditions(effect);
     if (effect.statuses.size || effect.flags.cat?.disableCondition?.length) await effects.refreshDisableConditions(effectUtils.getActor(effect));
     if (effect.parent instanceof Actor && effect.system.changes.some(change => change.key.includes('system.attributes.movement.'))) await effects.specialDurationZeroSpeed(effect.parent);
@@ -40,7 +39,6 @@ async function createActiveEffect(effect, options, userId) {
 async function deleteActiveEffect(effect, options, userId) {
     if (!queryUtils.isTheGM()) return;
     if (!(effect.parent instanceof Actor || (effect.parent instanceof Item && effect.parent.actor))) return;
-    if (effect.parent instanceof Actor) await effects.removeConditions(effect);
     if (effect.statuses.size) {
         await effects.specialDurationRemovedConditions(effect);
         await effects.refreshDisableConditions(effectUtils.getActor(effect));

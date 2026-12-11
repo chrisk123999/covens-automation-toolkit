@@ -9,7 +9,7 @@
                     {{#each genericGroups}}
                         <optgroup label="{{label}}">
                             {{#each choices}}
-                                <option value="{{value}}" data-image="{{image}}" data-search="{{search}}" {{#if selected}} selected{{/if}}>{{label}}
+                                <option value="{{value}}" data-image="{{image}}" data-search="{{search}}" data-tags="{{tags}}" data-tooltip="{{tooltip}}" {{#if disabled}} disabled{{/if}} {{#if selected}} selected{{/if}}>{{label}}
                                 </option>
                             {{/each}}
                         </optgroup>
@@ -23,18 +23,20 @@
 
     {{#if genericFeatures.length}}
         {{#each genericFeatures as |feature|}}
-            <fieldset data-section="generic-feature" data-feature-id="{{feature.id}}">
-                <legend>{{feature.label}}</legend>
-                {{#each feature.groups as |group|}}
-                    {{#if group.label}}<span class="subgroup">{{group.label}}</span>{{/if}}
-                    {{#each group.options as |option|}}
-                        {{> "modules/cat/templates/medkit/shared/option-field.hbs" option}}
+            {{#each feature.sections as |section|}}
+                <fieldset data-section="generic-feature" data-feature-id="{{feature.id}}">
+                    <legend>{{section.label}}</legend>
+                    {{#each section.groups as |group|}}
+                        {{#if group.label}}<span class="subgroup">{{group.label}}</span>{{/if}}
+                        {{#each group.options as |option|}}
+                            {{> "modules/cat/templates/medkit/shared/option-field.hbs" option}}
+                        {{/each}}
                     {{/each}}
-                {{/each}}
-                {{#unless feature.options.length}}
-                    <p class="hint">{{localize "CAT.MEDKIT.Generic.NoConfig"}}</p>
-                {{/unless}}
-            </fieldset>
+                    {{#unless feature.options.length}}
+                        <p class="hint">{{localize "CAT.MEDKIT.Generic.NoConfig"}}</p>
+                    {{/unless}}
+                </fieldset>
+            {{/each}}
         {{/each}}
     {{else}}
         {{#if genericChoices.length}}

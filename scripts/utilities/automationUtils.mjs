@@ -551,8 +551,8 @@ function isReplaced(item) {
     const actor = item.parent;
     if (!(actor instanceof Actor)) return false;
     if (!actor.items.has(item.id)) return true;
-    if (!item.flags.dnd5e?.cachedFor) return false;
-    return item.system.linkedActivity?.spell?.uuid !== item._stats.compendiumSource;
+    if (!item.flags.dnd5e?.cachedFor || !item.system.linkedActivity) return false;
+    return item.system.linkedActivity.spell?.uuid !== item._stats.compendiumSource;
 }
 /**
  * Whether an image is a system or DDBI placeholder that an automation's own image may replace.
@@ -611,6 +611,9 @@ async function updateItems(entries, {skipEvent, massApply = false, onProgress} =
         if (key instanceof Actor) {
             const {cached = [], direct = []} = Object.groupBy(group, entry => entry.item.flags.dnd5e?.cachedFor ? 'cached' : 'direct');
             await documentUtils.updateEmbeddedDocuments(key, 'Item', direct.map(entry => entry.documentData), options);
+            const directIds = new Set(direct.map(entry => entry.item.id));
+            const orphanIds = key.items.filter(item => directIds.has(item.flags.dnd5e?.cachedFor?.split('.')[2]) && !item.system.linkedActivity).map(item => item.id);
+            if (orphanIds.length) await documentUtils.deleteEmbeddedDocuments(key, 'Item', orphanIds);
             const remaining = cached.filter(entry => !isReplaced(entry.item));
             if (remaining.length) await documentUtils.updateEmbeddedDocuments(key, 'Item', remaining.map(entry => entry.documentData), options);
             const scaleUpdates = group.filter(entry => !isReplaced(entry.item)).reduce((all, entry) => collectScaleUpdates(entry.item, entry.automation, all), []);
@@ -762,19 +765,21 @@ function collectScaleUpdates(item, automation, updates = []) {
     automation ??= getCurrentAutomation(item);
     if (!automation?.scales?.length) return updates;
     const rules = documentUtils.getRules(item);
-    let migratedKey;
+    let migratedKey, warned;
     const warnData = `\n\t(item) ${item.uuid} (source) ${automation.source} (rules) ${automation.rules} (item identifier) ${automation.identifier}`;
+    const warn = name => {
+        warned = true;
+        Logging.addEntry(Logging.WARNING, `${name} is deprecated. Use Scale.itemKey with a value shaped like '${migratedKey}'.${warnData}`);
+    };
     const classIdentifier = getConfigValue(item, 'classIdentifier');
-    if (classIdentifier) {
-        migratedKey = `class:${classIdentifier}`;
-        Logging.addEntry(Logging.WARNING, `classIdentifier is deprecated. Use Scale.itemKey with a value shaped like '${migratedKey}'.${warnData}`);
-    }
     const subclassIdentifier = getConfigValue(item, 'subclassIdentifier');
-    if (subclassIdentifier) {
-        migratedKey = `subclass:${subclassIdentifier}`;
-        Logging.addEntry(Logging.WARNING, `subclassIdentifier is deprecated. Use Scale.itemKey with a value shaped like '${migratedKey}'.${warnData}`);
-    }
+    if (subclassIdentifier)  migratedKey = `subclass:${subclassIdentifier}`;
+    else if (classIdentifier) migratedKey = `class:${classIdentifier}`;
     automation.scales.forEach(scaleData => {
+        if (!scaleData.itemKey && !warned) {
+            if (subclassIdentifier) warn('subclassIdentifier');
+            else if (classIdentifier) warn('classIdentifier');
+        }
         const itemKey = scaleData.itemKey || migratedKey;
         const scale = constants.scales.getScaleByIdentifier(scaleData.identifier, {rules, source: scaleData.source, itemKey});
         if (!scale) return Logging.addEntry(Logging.WARNING, `Failed to locate an advancement scale.${warnData} (scale identifier) ${scaleData.identifier} (itemKey) ${itemKey}`);

@@ -1,42 +1,5 @@
 import {constants, Logging} from '../lib/_module.mjs';
 import {actorUtils, animationUtils, combatUtils, documentUtils, effectUtils, genericUtils, itemUtils, workflowUtils} from '../utilities/_module.mjs';
-async function addConditions(effect) {
-    const conditions = effect.flags.cat?.conditions;
-    if (!conditions) return;
-    await genericUtils.sleep(50);
-    return await actorUtils.applyConditions(effect.parent, conditions);
-}
-async function removeConditions(effect) {
-    const conditions = effect.flags.cat?.conditions;
-    if (!conditions?.length) return;
-    const parent = effect.parent;
-    const targetEffects = new Map();
-    conditions.forEach(id => {
-        const cEffect = actorUtils.getEffectByStatusID(parent, id);
-        if (cEffect) targetEffects.set(id, cEffect.id);
-    });
-    if (!targetEffects.size) return;
-    const effects = actorUtils.getEffects(parent);
-    const cids = new Set();
-    effects.forEach(oEffect => {
-        if (oEffect.id === effect.id) return;
-        const otherConditions = effectUtils.getConditions(oEffect);
-        if (otherConditions) {
-            otherConditions.forEach(condId => {
-                if (targetEffects.get(condId) !== oEffect.id) {
-                    cids.add(condId);
-                }
-            });
-        }
-    });
-    const ids = [];
-    conditions.forEach(id => {
-        if (!cids.has(id) && targetEffects.has(id)) {
-            ids.push(targetEffects.get(id));
-        }
-    });
-    if (ids.length) return await documentUtils.deleteEmbeddedDocuments(parent, 'ActiveEffect', ids);
-}
 function applyActiveEffect(actor, change, current, delta, changes) {
     if (['flags.cat.CR.', 'flags.cat.CV.', 'flags.cat.SR.', 'flags.cat.SV.', 'flags.cat.FR.', 'flags.cat.FV.', 'flags.cat.FF.', 'flags.cat.FI.'].some(key => change.key.startsWith(key))) {
         const existing = genericUtils.getProperty(actor, change.key);
@@ -143,9 +106,11 @@ const stageSides = Object.values(specialDurationTriggers).reduce((sides, {stage,
 }, {});
 const expiry = () => ({options: {'expiry-reason': 'cat:specialDuration'}});
 async function expireBySpecialDuration(actor, side, stage, context) {
+    const ignored = context.workflow?.item?.flags.cat?.ignoreSpecialDuration;
     await Promise.all(actorUtils.getEffects(actor, {includeItemEffects: true}).map(async effect => {
         const keys = effect.flags.cat?.specialDuration;
         if (!keys?.length) return;
+        if (ignored?.includes(effect.flags.cat?.identifier)) return;
         let originActivity;
         const origin = () => originActivity ??= effectUtils.getOriginActivity(effect);
         for (const key of keys) {
@@ -219,12 +184,13 @@ function isCombatTurn(actor, token) {
     if (!token) return false;
     return combatUtils.isOwnTurn(token);
 }
-async function specialDurationHitPoints(actor, updates) {
+async function specialDurationHitPoints(actor, updates, options) {
     const hp = updates.system?.attributes?.hp;
     if (!hp) return;
     const validTypes = [];
     if (hp.temp === 0) validTypes.push('tempHP');
     if (hp.tempmax === 0) validTypes.push('tempMaxHP');
+    if (hp.value > 0 && options?.dnd5e?.hp?.value <= 0) validTypes.push('aboveZeroHP');
     if (!validTypes.length) return;
     await Promise.all(actorUtils.getEffects(actor, {includeItemEffects: true}).map(async effect => {
         const specialDurations = effect.flags.cat?.specialDuration;
@@ -297,13 +263,15 @@ function rides(rider, mount) {
 function ridingPartners(gridSpace, token, options, found) {
     for (const other of found) if (rides(other, token) || rides(token, other)) found.delete(other);
 }
+function creatureBlocking(gridSpace, token, options, found) {
+    if (token.actor?.flags.cat?.moveThroughCreatures) found.clear();
+    else ridingPartners(gridSpace, token, options, found);
+}
 function difficultTerrain(gridSpace, token, options, found) {
     if (token.actor?.flags.cat?.ignoreDifficultTerrain?.tokens) found.clear();
     else ridingPartners(gridSpace, token, options, found);
 }
 export default {
-    addConditions,
-    removeConditions,
     applyActiveEffect,
     noAnimation,
     effectDescription,
@@ -323,5 +291,6 @@ export default {
     unhideActivities,
     rehideActivities,
     difficultTerrain,
-    ridingPartners
+    ridingPartners,
+    creatureBlocking
 };

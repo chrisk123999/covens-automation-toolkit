@@ -479,6 +479,8 @@ const miscHookNames = {
     renderSettingsConfig: 'renderSettingsConfig',
     preCreateChatMessage: 'preCreateChatMessage',
     aaWorkflowStart: 'AutomatedAnimations-WorkflowStart',
+    aaPreDataSanitize: 'aa.preDataSanitize',
+    aaPreAnimationStart: 'aa.preAnimationStart',
     preUseActivity: 'dnd5e.preUseActivity'
 };
 const DISCORD_URL = 'https://discord.gg/egH9AFtPJk';
@@ -606,7 +608,7 @@ const damageTypeGroups = {
 const damageTypeGroupOrder = Object.keys(damageTypeGroups);
 function getDamageTypeGroup(type) {
     if (CONFIG.DND5E.damageTypes[type]?.isPhysical) return 'physical';
-    if (elementalDamageTypes.includes(type)) return 'elemental';
+    if (elementalDamageTypes.includes(type) || CONFIG.DND5E.damageTypes[type]?.isElemental) return 'elemental';
     return 'other';
 }
 const tempConditionIcon = 'icons/magic/time/arrows-circling-green.webp';

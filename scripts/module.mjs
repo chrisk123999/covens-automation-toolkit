@@ -29,6 +29,8 @@ Hooks.once('init', () => {
     handlers.movement.register();
     handlers.weapon.register();
     handlers.troubleshooter.registerChecks();
+    CONFIG.DND5E.itemProperties.spellFeature = {label: 'CAT.ItemProperties.SpellFeature'};
+    ['consumable', 'equipment', 'feat', 'loot', 'tool', 'weapon'].forEach(type => CONFIG.DND5E.validProperties[type].add('spellFeature'));
     if (game.settings.get('cat', 'devilsSightSense')) CONFIG.DND5E.senses.devilsSight = {label: 'CAT.Senses.DevilsSight', grantsSight: true};
     integration.dnd5e.registerActivityBehaviors();
     globalThis.cat = {
@@ -70,6 +72,7 @@ Hooks.once('ready', async () => {
     handlers.grapple.register();
     handlers.aura.register();
     handlers.summon.register();
+    handlers.summonBag.register();
     handlers.backups.startup();
     handlers.welcome.startup();
     handlers.devtools.refresh();
