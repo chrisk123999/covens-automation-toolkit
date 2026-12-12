@@ -65,8 +65,8 @@ function isAttackType(workflow, type = 'attack') {
  * @param {object} [options.dialog]                      Usage dialog configuration.
  * @param {object} [options.message]                     Chat message configuration.
  * @param {string} [options.userId]                      Id of the user the roll runs as.
- * @param {number} [options.atLevel]                     Spell level to cast at. Ignored when the actor has no
- *                                                       equivalent slot.
+ * @param {number|string} [options.atLevel]              Spell level or spell slot key to cast at. Ignored when the
+ *                                                       actor has no equivalent slot.
  * @param {boolean|number[]} [options.consumeResources]  `true` or `false` spends all or none of the activity's
  *                                                       consumption. An array of indices spends only those consumption
  *                                                       targets.
@@ -101,7 +101,7 @@ async function completeActivityUse(activity, targets = [], {config = {}, options
         defaultOptions.workflowOptions.autoRollDamage = autoRollDamage;
     }
     if (atLevel) {
-        const spellLabel = actorUtils.getEquivalentSpellSlotName(activity.actor, atLevel);
+        const spellLabel = actorUtils.getSpellSlotKey(activity.actor, atLevel);
         if (spellLabel) defaultConfig.spell = {slot: spellLabel};
     }
     options = {...options, asUser: options.asUser || userId || queryUtils.firstOwner(activity.actor, true)};
@@ -224,8 +224,8 @@ async function spendScaledCost(item, activityIdentifier, amount) {
  * @param {object} [options.dialog]                      Usage dialog configuration.
  * @param {object} [options.message]                     Chat message configuration.
  * @param {string} [options.userId]                      Id of the user the roll runs as.
- * @param {number} [options.atLevel]                     Spell level to cast at. Ignored when the actor has no
- *                                                       equivalent slot.
+ * @param {number|string} [options.atLevel]              Spell level or spell slot key to cast at. Ignored when the
+ *                                                       actor has no equivalent slot..
  * @param {boolean} [options.consumeResources]           Spend the resources the activity consumes. Defaults to true.
  * @param {boolean} [options.spellSlot]                  Spend a spell slot. Defaults to true.
  * @param {boolean} [options.fast]                       Roll the attack automatically and skip the damage prompt. Defaults to false.
@@ -253,7 +253,7 @@ async function completeItemUse(item, targets = [], {config = {}, options = {}, d
         defaultOptions.workflowOptions.autoRollDamage = autoRollDamage;
     }
     if (atLevel) {
-        const spellLabel = actorUtils.getEquivalentSpellSlotName(item.actor, atLevel);
+        const spellLabel = actorUtils.getSpellSlotKey(item.actor, atLevel);
         if (spellLabel) defaultConfig.spell = {slot: spellLabel};
     }
     options = {...options, asUser: options.asUser || userId || queryUtils.firstOwner(item.actor, true)};

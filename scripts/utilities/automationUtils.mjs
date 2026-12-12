@@ -773,7 +773,7 @@ function collectScaleUpdates(item, automation, updates = []) {
     };
     const classIdentifier = getConfigValue(item, 'classIdentifier');
     const subclassIdentifier = getConfigValue(item, 'subclassIdentifier');
-    if (subclassIdentifier)  migratedKey = `subclass:${subclassIdentifier}`;
+    if (subclassIdentifier) migratedKey = `subclass:${subclassIdentifier}`;
     else if (classIdentifier) migratedKey = `class:${classIdentifier}`;
     automation.scales.forEach(scaleData => {
         if (!scaleData.itemKey && !warned) {

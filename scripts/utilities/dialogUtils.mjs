@@ -754,7 +754,7 @@ async function selectSpellSlots(actor, title, content, {maxAmount, maxAmountMode
         };
     });
     if (!entries.length) return false;
-    const result = await selectDocumentDialog(title, content, entries, {max: maxAmount, maxes, weights, userId});
+    const result = await selectDocumentDialog(title, content, entries, {max: maxAmount, maxes, weights, userId, addNoneDocument: true});
     if (!result) return false;
     if (maxAmount === 1) return [{key: result.id, amount: 1}];
     const slots = result.filter(r => r.amount > 0).map(r => ({key: r.key, amount: r.amount}));

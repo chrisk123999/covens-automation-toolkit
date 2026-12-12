@@ -270,9 +270,9 @@ function getEffectByStatusID(actor, id) {
 /**
  * Get the effects responsible for any of the given statuses on the actor. When the status effect was created by DAE to
  * display a condition, the effects granting that condition are returned instead.
- * @param {Actor5e} actor               Actor to search.
- * @param {string[]} ids                Status effect ids to look for.
- * @returns {ActiveEffect[]|undefined}  Undefined when the actor has none of the statuses.
+ * @param {Actor5e} actor    Actor to search.
+ * @param {string[]} ids     Status effect ids to look for.
+ * @returns {ActiveEffect[]} List of status effects or parent effects granting statuses.
  * @example
  * const sources = actorUtils.getStatusSources(actor, ['grappled', 'restrained']);
  */
@@ -288,6 +288,7 @@ function getStatusSources(actor, ids) {
         } else hasStatus.add(effect);
     }
     if (hasStatus.size) return Array.from(hasStatus);
+    return [];
 }
 
 /**
