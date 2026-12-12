@@ -28,7 +28,7 @@ const rules = {
 const workflowPasses = {
     /** Before targets are chosen. Receives `config`, `dialog` and `message` instead of `workflow`. Return true to cancel the use. */
     preTargeting: 'preTargeting',
-    /** Before the activity rolls. Return true to cancel the use. Consumption is refunded unless the `keepConsumption` workflow property is set. */
+    /** Before the activity rolls. Return true to cancel the use. Consumption is refunded and any concentration it started ends, unless the `keepConsumption` workflow property is set. */
     preItemRoll: 'preItemRoll',
     /** Edit the target set. Return true to skip `preambleComplete`. */
     targeting: 'targeting',

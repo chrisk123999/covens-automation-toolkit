@@ -316,12 +316,7 @@ function getStatusSources(actor, ids) {
 function hasStatusFromActor(actor, statusIds, sourceActor) {
     return getEffects(actor).some(effect => {
         const conditions = effectUtils.getConditions(effect);
-        if (!statusIds.some(id => conditions.has(id))) return false;
-        const origin = effectUtils.getOriginActivitySync(effect) ?? (effect.origin ? fromUuidSync(effect.origin, {strict: false}) : undefined);
-        let originActor = origin?.actor;
-        if (origin instanceof Actor) originActor = origin;
-        else if (origin?.documentName === 'ActiveEffect') originActor = effectUtils.getActor(origin);
-        return !!originActor && originActor.uuid === sourceActor.uuid;
+        return statusIds.some(id => conditions.has(id)) && effectUtils.isFromActor(effect, sourceActor);
     });
 }
 

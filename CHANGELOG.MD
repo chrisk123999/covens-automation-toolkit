@@ -3,9 +3,11 @@
 - Monster feature automations now match a monster's natural weapon with the same identifier, or any weapon when the automation is for that monster. Applying the automation turns the weapon into a monster feature.
 ## Bug Fixes:
 - Pushes and pulls on square grids move the full distance. A Large creature pushed off-center no longer stops a square short.
+- A canceled use of a concentration spell no longer leaves its concentration behind.
 ## API Update Notes:
 - New `tokenUtils.getChargeMovementId` checks for a straight-line charge toward a target, counting each movement once.
 - New `actorUtils.isWithinSize` checks that an actor is no larger than a size.
+- New `effectUtils.isFromActor` checks whether an actor applied an effect.
 
 # 0.1.14 Release:
 ## Update Notes:
