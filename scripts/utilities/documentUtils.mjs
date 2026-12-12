@@ -256,13 +256,13 @@ async function setFlag(document, scope, key, value) {
  * @param {object} [options]                      Additional options.
  * @param {boolean} [options.multiple]            Return an array of every match rather than the first.
  * @param {boolean} [options.includeItemEffects]  On an actor, also search the effects on its items.
- * @param {Actor5e} [options.sourceActor]         Only match effects whose origin activity belongs to this actor.
+ * @param {Actor5e} [options.sourceActor]         Only match effects this actor applied.
  * @returns {ActiveEffect|ActiveEffect[]|undefined}
  * @example
  * const effect = documentUtils.getEffectByIdentifier(target.actor, 'hexed', {sourceActor: actor});
  */
 function getEffectByIdentifier(document, identifier, {multiple, includeItemEffects, sourceActor} = {}) {
-    const predicate = effect => getIdentifier(effect) === identifier && (!sourceActor || effectUtils.getOriginActivitySync(effect)?.actor?.uuid === sourceActor.uuid);
+    const predicate = effect => getIdentifier(effect) === identifier && (!sourceActor || effectUtils.isFromActor(effect, sourceActor));
     let effects;
     if (document.documentName === 'Actor') {
         effects = actorUtils.getEffects(document, {includeItemEffects});

@@ -936,7 +936,8 @@
                 "spellAttack": "Spell Attack",
                 "weaponAttack": "Weapon Attack"
             },
-            "Cover": "{amount} {cover}"
+            "Cover": "{amount} {cover}",
+            "NoValidTargets": "{feature} has no valid targets."
         },
         "Skill": {
             "Title": "Skill Check"

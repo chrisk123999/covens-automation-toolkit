@@ -1,6 +1,7 @@
 # 1.0.0 Release:
 ## Update Notes:
 - Monster feature automations now match a monster's natural weapon with the same identifier, or any weapon when the automation is for that monster. Applying the automation turns the weapon into a monster feature.
+- A use is canceled and refunded when its automations remove every target as invalid, unless the activity has an area.
 ## Bug Fixes:
 - Pushes and pulls on square grids move the full distance. A Large creature pushed off-center no longer stops a square short.
 - A canceled use of a concentration spell no longer leaves its concentration behind.
@@ -8,6 +9,7 @@
 - New `tokenUtils.getChargeMovementId` checks for a straight-line charge toward a target, counting each movement once.
 - New `actorUtils.isWithinSize` checks that an actor is no larger than a size.
 - New `effectUtils.isFromActor` checks whether an actor applied an effect.
+- New `allowNoTargets` workflow property lets a use go on after the targeting pass removes every target.
 
 # 0.1.14 Release:
 ## Update Notes:
