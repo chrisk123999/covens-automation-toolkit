@@ -230,6 +230,18 @@ function getSize(actor, returnString) {
     return returnString ? traits?.size : traits?.sizeNumeric;
 }
 /**
+ * Whether the actor is no larger than a size.
+ * @param {foundry.documents.Actor} actor  Actor to check.
+ * @param {string} [size]                  Largest allowed size key. Empty allows any size.
+ * @returns {boolean}
+ * @example
+ * if (!actorUtils.isWithinSize(target.actor, 'lg')) return;
+ */
+function isWithinSize(actor, size) {
+    const limit = CONFIG.DND5E.actorSizes[size]?.numerical;
+    return !!actor && (limit === undefined || getSize(actor) <= limit);
+}
+/**
  * Get one of the actor's movement speeds in feet, converted from the actor's movement units.
  * @param {Actor5e} actor  Actor to read from.
  * @param {string} [type]  Movement type, such as `fly`, or `max` for the fastest. Defaults to `walk`.
@@ -814,6 +826,7 @@ export default {
     checkTrait,
     hasSpellSlots,
     getSize,
+    isWithinSize,
     getSpeed,
     getSense,
     getEffectByStatusID,
