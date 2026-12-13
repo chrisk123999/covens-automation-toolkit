@@ -288,7 +288,7 @@ function toArray(data) {
 function getFormulaData({document, target, workflow} = {}) {
     const context = {workflow, target};
     switch (document?.documentName) {
-        case 'ActiveEffect': 
+        case 'ActiveEffect':
             context.effect = document;
             context.actor = document.actor;
             break;
@@ -303,7 +303,7 @@ function getFormulaData({document, target, workflow} = {}) {
             break;
         case 'Actor':
             context.actor = document;
-            break; 
+            break;
         case 'Token':
             context.token = document;
             context.actor = document.actor;

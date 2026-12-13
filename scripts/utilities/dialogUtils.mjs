@@ -320,13 +320,15 @@ async function selectDocumentDialog(title, content, documents, {max = 1, display
     if (combobox) {
         let opts = documents.map(d => {
             let {label, tag} = buildEntry(d);
+            let key = multiKey(d);
             return {
-                value: multiKey(d),
+                value: key,
                 label,
                 tag,
                 image: d.img,
-                weight: weights?.[multiKey(d)] ?? 1,
-                max: maxes?.[multiKey(d)] ?? max
+                weight: weights?.[key] ?? 1,
+                max: maxes?.[key] ?? max,
+                selected: checked.has(key)
             };
         });
         inputs = [['comboboxMulti', [{label: '', name: 'documents', options: {options: opts, amounts: true, maxTotal: max ?? null}}]]];
