@@ -4,6 +4,7 @@
 - A use is canceled and refunded when its automations remove every target as invalid, unless the activity has an area.
 - The troubleshooter export is always in English.
 ## Bug Fixes:
+- Manual roll prompts left blank now show Dice So Nice dice. Values typed into the prompt still follow its manual roll setting.
 - Pushes and pulls on square grids move the full distance. A Large creature pushed off-center no longer stops a square short.
 - A canceled use of a concentration spell no longer leaves its concentration behind.
 ## API Update Notes:

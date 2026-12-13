@@ -368,6 +368,7 @@ export default class CatRollResolver extends RollResolver {
     #fulfillMerged(merged, value) {
         if (value === null) {
             for (const part of merged) {
+                part.options.catDigital = true;
                 for (let i = Math.max(part.number ?? 1, 1); i > 0; i--) part.results.push({result: part.randomFace(), active: true});
             }
             return;
@@ -766,10 +767,12 @@ export default class CatRollResolver extends RollResolver {
                 continue;
             }
             if (this._blankResults?.[id]) {
+                term.options.catDigital = true;
                 for (const result of this._blankResults[id]) term.results.push(result);
                 continue;
             }
             if (blank && mode !== 'perDie') {
+                term.options.catDigital = true;
                 for (let i = term.results.length; i < Math.max(term.number ?? 1, 1); i++) term.results.push({result: term.randomFace(), active: true});
                 continue;
             }

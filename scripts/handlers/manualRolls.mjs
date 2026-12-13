@@ -12,6 +12,21 @@ async function manualDamageRolls(workflow) {
     const newRolls = await rollUtils.resolveManualRolls(workflow.damageRolls, workflow.actor, label);
     if (newRolls !== workflow.damageRolls) await workflow.setDamageRolls(newRolls);
 }
+function stripDigitalMethods(data) {
+    if (Array.isArray(data)) return data.forEach(stripDigitalMethods);
+    if (!data || typeof data !== 'object') return;
+    if (data.options?.catDigital) delete data.method;
+    Object.values(data).forEach(stripDigitalMethods);
+}
+function digitalDiceMethods(message) {
+    if (!message.rolls.some(roll => roll.dice.some(die => die.options.catDigital))) return;
+    message.updateSource({rolls: message.rolls.map(roll => {
+        const data = roll.toJSON();
+        stripDigitalMethods(data);
+        return data;
+    })});
+}
 export default {
+    digitalDiceMethods,
     manualDamageRolls
 };
