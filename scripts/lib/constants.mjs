@@ -325,7 +325,9 @@ const itemPasses = {
     /** After the item stops being active. */
     unattuned: 'unattuned',
     /** After an automation is applied to the item on an actor. */
-    medkit: 'medkit'
+    medkit: 'medkit',
+    /** After a class item's level changes. */
+    levelChanged: 'levelChanged'
 };
 const itemHookNames = {
     createItem: 'createItem',

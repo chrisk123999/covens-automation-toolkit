@@ -10,6 +10,8 @@
 - New `actorUtils.isWithinSize` checks that an actor is no larger than a size.
 - New `effectUtils.isFromActor` checks whether an actor applied an effect.
 - New `allowNoTargets` workflow property lets a use go on after the targeting pass removes every target.
+- New `workflowUtils.retarget` drops a target and offers the user another enemy in range.
+- New `levelChanged` item pass runs after a class item's level changes.
 
 # 0.1.14 Release:
 ## Update Notes:

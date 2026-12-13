@@ -26,6 +26,7 @@ async function updateItem(item, updates, options, userId) {
     if (item.compendium) await items.updateHash(item);
     if (!item.actor) return;
     await new Events.ItemEvent(item, constants.itemPasses.updated, {options, updates}).run();
+    if (item.type === 'class' && updates.system?.levels !== undefined) await new Events.ItemEvent(item, constants.itemPasses.levelChanged, {options, updates}).run();
     if (!('equipped' in item.system)) return;
     const currentlyEquipped = updates.system?.equipped ?? item.system.equipped;
     const previouslyEquipped = genericUtils.getProperty(options, 'cat.previous.equipped');
