@@ -2,6 +2,7 @@
 ## Update Notes:
 - Monster feature automations now match a monster's natural weapon with the same identifier, or any weapon when the automation is for that monster. Applying the automation turns the weapon into a monster feature.
 - A use is canceled and refunded when its automations remove every target as invalid, unless the activity has an area.
+- The troubleshooter export is always in English.
 ## Bug Fixes:
 - Pushes and pulls on square grids move the full distance. A Large creature pushed off-center no longer stops a square short.
 - A canceled use of a concentration spell no longer leaves its concentration behind.
@@ -12,6 +13,7 @@
 - New `allowNoTargets` workflow property lets a use go on after the targeting pass removes every target.
 - New `workflowUtils.retarget` drops a target and offers the user another enemy in range.
 - New `levelChanged` item pass runs after a class item's level changes.
+- `compendiumUtils.getFilteredActors` takes `identifiers` and `rules` options. Setting `rules` also searches that ruleset's SRD.
 
 # 0.1.14 Release:
 ## Update Notes:
