@@ -5,6 +5,8 @@ import {heroicInspiration, optionalBonus, regionAttacks, regionDamage, regionVis
 import {actorUtils, documentUtils, effectUtils, genericUtils, workflowUtils} from '../utilities/_module.mjs';
 async function preTargeting({activity, token, config, dialog, message}) {
     if (config?.workflow && activity.actor) workflowUtils.setWorkflowProperty(config.workflow, 'usedBefore', {bonus: MidiQOL.hasUsedBonusAction(activity.actor), reaction: MidiQOL.hasUsedReaction(activity.actor)});
+    const castTarget = activity.item.flags.dnd5e?.cachedFor && activity.item.system.linkedActivity?.target;
+    if (castTarget?.override && castTarget.affects?.type === 'self' && token && config) genericUtils.setProperty(config, 'midiOptions.targetsToUse', new Set([token.document]));
     let event = await new Events.PreTargetingWorkflowEvent(constants.workflowPasses.preTargeting, {activity, token, config, dialog, message}).run();
     if (event) return false;
 }

@@ -9,7 +9,7 @@ async function createItem(item, options, userId) {
     if (!queryUtils.isTheGM()) return;
     if (item.compendium) await items.updateHash(item, {create: true});
     if (!item.actor) return;
-    if (item.system.linkedActivity?.item.flags.cat?.automation?.source && !item.flags.cat?.automation?.source) await automationUtils.updateItem(item, {massApply: true});
+    if (!options.cat?.linkedSpell && item.system.linkedActivity?.item.flags.cat?.automation?.source && !item.flags.cat?.automation?.source) await automationUtils.updateItem(item, {massApply: true});
     await automationUtils.updateScales(item);
     if (item.effects.some(effect => effect.flags.cat?.disableCondition?.length) || (item.type === 'equipment' && item.system.equipped)) await effects.refreshDisableConditions(item.actor);
     await new Events.ItemEvent(item, constants.itemPasses.created, {options}).run();
