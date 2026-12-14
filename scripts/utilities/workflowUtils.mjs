@@ -353,11 +353,12 @@ async function syntheticItemDataRoll(itemData, actor, targets = [], {config = {}
  *                                                     Use this activity of the item rather than the item itself.
  * @param {boolean} [options.consumeResources]         Spend the resources the use consumes. Defaults to false.
  * @param {boolean} [options.spellSlot]                Spend a spell slot. Defaults to true.
+ * @param {number} [options.scaling]                   Scaling for the item use.
  * @returns {Promise<MidiQOL.Workflow|undefined>}
  * @example
  * await workflowUtils.specialItemUse(weapon, [target.document], item, {activity: weapon.system.activities.contents[0]});
  */
-async function specialItemUse(item, targets, sourceFeature, {activity, consumeResources = false, spellSlot = true} = {}) {
+async function specialItemUse(item, targets, sourceFeature, {activity, consumeResources = false, spellSlot = true, scaling} = {}) {
     const changes = Object.keys(CONFIG.DND5E.activityTypes).map(type => ({
         key: 'activities[' + type + '].activation.type',
         type: 'override',
@@ -373,7 +374,8 @@ async function specialItemUse(item, targets, sourceFeature, {activity, consumeRe
         duration: {value: 1, units: 'seconds'}
     });
     const effect = await itemUtils.enchantItem(item, effectData);
-    const workflow = activity ? await syntheticActivityRoll(item.system.activities.get(activity.id), targets, {consumeResources, spellSlot}) : await syntheticItemRoll(item, targets, {consumeResources, spellSlot});
+    const options = {config: {scaling}, consumeResources, spellSlot};
+    const workflow = activity ? await syntheticActivityRoll(item.system.activities.get(activity.id), targets, options) : await syntheticItemRoll(item, targets, options);
     if (effect) await documentUtils.deleteDocument(effect);
     return workflow;
 }

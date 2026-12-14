@@ -404,14 +404,17 @@ async function buildBonusInputs(bonuses, {rolls, workflow, damageRolls, spent, c
         outcome.success
             ? (attack ? 'CAT.OptionalBonus.Hit' : 'CAT.OptionalBonus.Success')
             : (attack ? 'CAT.OptionalBonus.Miss' : 'CAT.OptionalBonus.Failure'));
-    let rollTotal;
+    let rollTotal = bonuses.reduce((sum, b) => {
+        if (!b.active || b.optional || !b.roll.isDeterministic) return sum;
+        return sum + b.roll.clone().evaluateSync().total;
+    }, 0);
     if (rolls?.length) {
         if (rolls.every(r => r._evaluated)) rollTotal = rolls.reduce((t, r) => {
             r.terms.forEach((term, i) => {
                 if (term.faces) genericUtils.setProperty(r.options, 'original.' + i, term.results);
             });
             return t + r.total;
-        }, 0);
+        }, rollTotal);
         rolls = rolls.map(r => {
             if (!r._evaluated) return r;
             const clone = r.clone();
@@ -483,7 +486,7 @@ async function buildBonusInputs(bonuses, {rolls, workflow, damageRolls, spent, c
             }
             formula.groups[0].total = total;
             formula.groups[0].deterministic = deterministic;
-            if (outcomeLabel) formula.groups[0].outcome = anyActive ?  _loc('CAT.OptionalBonus.Unknown') : outcomeLabel;
+            if (outcomeLabel) formula.groups[0].outcome = anyActive ? _loc('CAT.OptionalBonus.Unknown') : outcomeLabel;
         }
     };
     const formulaTag = bonus => {
