@@ -1,4 +1,4 @@
-## [Home WIP](https://github.com/chrisk123999/covens-automation-toolkit/wiki)
+## [Home](https://github.com/chrisk123999/covens-automation-toolkit/wiki)
 ## [Getting Started WIP](https://github.com/chrisk123999/covens-automation-toolkit/wiki/Getting-Started)
 ## [Info WIP](https://github.com/chrisk123999/covens-automation-toolkit/wiki/Info)
 ## [Using the API](https://github.com/chrisk123999/covens-automation-toolkit/wiki/Using-the-API)
