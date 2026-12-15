@@ -9,6 +9,7 @@
 - Pushes and pulls on square grids move the full distance. A Large creature pushed off-center no longer stops a square short.
 - A canceled use of a concentration spell no longer leaves its concentration behind.
 - A spell cast through a cast activity is automated on its first cast.
+- A grapple no longer drops when the grappler drags its target.
 ## API Update Notes:
 - New `tokenUtils.getChargeMovementId` checks for a straight-line charge toward a target, counting each movement once.
 - New `actorUtils.isWithinSize` checks that an actor is no larger than a size.

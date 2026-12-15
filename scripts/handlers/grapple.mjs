@@ -1,5 +1,6 @@
 import {constants, Events, Logging} from '../lib/_module.mjs';
 import {activityUtils, actorUtils, dataUtils, dialogUtils, documentUtils, effectUtils, genericUtils, rollUtils, tokenUtils, uiUtils, workflowUtils} from '../utilities/_module.mjs';
+import movement from './movement.mjs';
 function abilities(rules) {
     if (rules === '2014') return ['acr', 'ath'];
     if (rules === '2024') return ['str', 'dex'];
@@ -197,7 +198,12 @@ async function grappleMoved({action, document: effect, token}) {
     const otherToken = token.parent.tokens.get(info.tokenId);
     if (!otherToken) return;
     const teleport = CONFIG.Token.movement.actions[action]?.teleport;
-    if (teleport || !tokenUtils.isWithinDistance(token, otherToken, info.reach ?? 5, {wallsBlock: true})) await documentUtils.deleteDocument(effect);
+    if (teleport) {
+        await documentUtils.deleteDocument(effect);
+        return;
+    }
+    if (action !== 'catForce' && movement.getDragged(effect, token)) return;
+    if (!tokenUtils.isWithinDistance(token, otherToken, info.reach ?? 5, {wallsBlock: true})) await documentUtils.deleteDocument(effect);
 }
 async function preGrappleEscape({workflow}) {
     const data = {};
