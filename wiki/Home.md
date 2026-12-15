@@ -49,6 +49,8 @@ CAT has a lot of settings, most of which are for optional features or modifying 
 
 ## Next Steps
 
-These are the main places you will be interacting with CAT directly. To get set up for the first time, check the getting started guide [here](https://github.com/chrisk123999/covens-automation-toolkit/wiki/Getting-Started)
+These are the main places you will be interacting with CAT directly. To get set up for the first time, check the getting started guide [here](https://github.com/chrisk123999/covens-automation-toolkit/wiki/Getting-Started).
 
-Other clarifying information can be found on the [Info](https://github.com/chrisk123999/covens-automation-toolkit/wiki/Info), and API documentation can be found [here](https://github.com/chrisk123999/covens-automation-toolkit/wiki/Using-the-API)
+CAT does not provide automations. For premade automations, install modules that depend on CAT, like [Cauldron of Plentiful Resources](https://github.com/chrisk123999/chris-premades#readme).
+
+API documentation can be found [here](https://github.com/chrisk123999/covens-automation-toolkit/wiki/Using-the-API).
