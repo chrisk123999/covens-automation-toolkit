@@ -192,8 +192,8 @@ export default class TroubleshooterApp extends CatApp {
         return worst && STATUS[worst].medkitStatus;
     }
 
-    #prepareSection(id) {
-        const rows = this.#rows.filter(row => row.section === id).map(row => ({
+    #prepareSection(id, allRows = this.#rows) {
+        const rows = allRows.filter(row => row.section === id).map(row => ({
             ...row,
             ...STATUS[row.status],
             statusLabel: `CAT.Troubleshooter.Status.${row.status}`,
@@ -260,14 +260,25 @@ export default class TroubleshooterApp extends CatApp {
     }
 
     async #reportText() {
-        const groups = SECTIONS.flatMap(id => this.#sections[id].groups.map(group => ({...group, id}))).map(group => {
+        const translations = game.i18n.translations;
+        if (game.i18n.lang !== 'en') game.i18n.translations = game.i18n._fallback;
+        try {
+            return await this.#buildReportText();
+        } finally {
+            game.i18n.translations = translations;
+        }
+    }
+
+    async #buildReportText() {
+        const rows = await constants.troubleshooter.run({sections: SECTIONS});
+        const groups = SECTIONS.flatMap(id => this.#prepareSection(id, rows).groups.map(group => ({...group, id}))).map(group => {
             const rows = group.rows.filter(row => !row.reportHidden);
             if (!rows.length) return '';
             const suffix = group.id === 'settings' && group.rows.some(row => row.reportHidden) ? ` (changed from default)` : '';
             return [
-                `== ${[_loc(`CAT.Troubleshooter.Sections.${group.id}`), group.label].filter(Boolean).join(' - ')}${suffix} ==`,
+                `== ${[_loc(`CAT.Troubleshooter.Sections.${group.id}`), group.label && _loc(group.label)].filter(Boolean).join(' - ')}${suffix} ==`,
                 ...rows.map(row => {
-                    const line = `${row.status === 'info' ? '' : `[${row.status.toUpperCase()}] `}${row.label}${row.tags?.length ? ` [${row.tags.map(tag => tag.label).join(', ')}]` : ''}${row.detail ? ': ' + row.detail : ''}`;
+                    const line = `${row.status === 'info' ? '' : `[${row.status.toUpperCase()}] `}${_loc(row.label)}${row.tags?.length ? ` [${row.tags.map(tag => tag.label).join(', ')}]` : ''}${row.detail ? ': ' + row.detail : ''}`;
                     return row.stack ? line + '\n' + row.stack.replace(/^/gm, '    ') : line;
                 })
             ].join('\n');

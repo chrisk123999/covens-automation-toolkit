@@ -1,5 +1,5 @@
 import * as events from './events/_module.mjs';
-import {activities, antimagic, chat, combat, contextmenu, credits, customMacros, effects, quickConditions, sounds, summon, summonBag, targetRollModes, troubleshooter, updates, welcome} from './handlers/_module.mjs';
+import {activities, antimagic, chat, combat, contextmenu, credits, customMacros, effects, manualRolls, quickConditions, sounds, summon, summonBag, targetRollModes, troubleshooter, updates, welcome} from './handlers/_module.mjs';
 import {animationModules, dae, ddbi, macroautocomplete, tidy5e, vae} from './integration/_modules.mjs';
 import {constants, Events} from './lib/_module.mjs';
 import {legendaryActions} from './mechanics/_module.mjs';
@@ -170,6 +170,7 @@ export function initHooks() {
     });
     Hooks.on(constants.miscHookNames.applyActiveEffect, effects.applyActiveEffect);
     Hooks.on(constants.miscHookNames.preCreateChatMessage, chat.npcCardDisposition);
+    Hooks.on(constants.miscHookNames.preCreateChatMessage, manualRolls.digitalDiceMethods);
     Hooks.on(constants.miscHookNames.renderChatMessageHTML, customMacros.renderWarningCard);
     Hooks.on(constants.miscHookNames.renderChatMessageHTML, troubleshooter.onRenderChatMessage);
     Hooks.on(constants.miscHookNames.renderChatMessageHTML, welcome.onRenderChatMessage);

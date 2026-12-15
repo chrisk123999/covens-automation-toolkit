@@ -1,5 +1,5 @@
 import {Logging, constants} from '../lib/_module.mjs';
-import {actorUtils, itemUtils} from '../utilities/_module.mjs';
+import {actorUtils, automationUtils, documentUtils, itemUtils} from '../utilities/_module.mjs';
 /*
 activity.flags.cat.otherAbilities = {
     value: ['wis', 'int']
@@ -102,12 +102,20 @@ function checkSaveAbility(wrapped) {
 function defaultCheckSaveAbility(type, data) {
     return (type === 'check' ? data.ability : data.ability.first()) ?? null;
 }
+async function castUse(wrapped, ...args) {
+    if (!this.item.isEmbedded || this.item.pack || !this.item.isOwner || !this.item.flags.cat?.automation?.source || this.cachedSpell) return wrapped(...args);
+    const spellData = await this.getCachedSpellData();
+    const [spell] = spellData ? await documentUtils.createEmbeddedDocuments(this.actor, 'Item', [spellData], {cat: {linkedSpell: true}}) : [];
+    if (spell) await automationUtils.updateItem(spell, {massApply: true});
+    return wrapped(...args);
+}
 const patches = [
     {path: 'dnd5e.documents.activity.AttackActivity.prototype.availableAbilities', fn: availableAbilities,   wrapType: 'MIXED'},
     {path: 'dnd5e.dataModels.activity.SaveActivityData.prototype.ability',         fn: checkSaveAbility,     wrapType: 'OVERRIDE'},
     {path: 'dnd5e.dataModels.activity.CheckActivityData.prototype.ability',        fn: checkSaveAbility,     wrapType: 'OVERRIDE'},
     {path: 'dnd5e.documents.activity.SaveActivity.prototype.prepareFinalData',     fn: prepareFinalDataSave, wrapType: 'WRAPPER'},
-    {path: 'dnd5e.dataModels.activity.AttackActivityData.prototype.getAttackData', fn: getAttackData,        wrapType: 'WRAPPER'}
+    {path: 'dnd5e.dataModels.activity.AttackActivityData.prototype.getAttackData', fn: getAttackData,        wrapType: 'WRAPPER'},
+    {path: 'dnd5e.documents.activity.CastActivity.prototype.use',                  fn: castUse,              wrapType: 'WRAPPER'}
 ];
 function patch(enabled) {
     if (enabled) {

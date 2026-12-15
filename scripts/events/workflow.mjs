@@ -2,9 +2,11 @@ import {effects, manualRolls, regions, weapon} from '../handlers/_module.mjs';
 import {diceSoNice, gambitsPremades} from '../integration/_modules.mjs';
 import {constants, Events} from '../lib/_module.mjs';
 import {heroicInspiration, optionalBonus, regionAttacks, regionDamage, regionVisibility} from '../mechanics/_module.mjs';
-import {actorUtils, documentUtils, workflowUtils} from '../utilities/_module.mjs';
+import {actorUtils, documentUtils, effectUtils, genericUtils, workflowUtils} from '../utilities/_module.mjs';
 async function preTargeting({activity, token, config, dialog, message}) {
     if (config?.workflow && activity.actor) workflowUtils.setWorkflowProperty(config.workflow, 'usedBefore', {bonus: MidiQOL.hasUsedBonusAction(activity.actor), reaction: MidiQOL.hasUsedReaction(activity.actor)});
+    const castTarget = activity.item.flags.dnd5e?.cachedFor && activity.item.system.linkedActivity?.target;
+    if (castTarget?.override && castTarget.affects?.type === 'self' && token && config) genericUtils.setProperty(config, 'midiOptions.targetsToUse', new Set([token.document]));
     let event = await new Events.PreTargetingWorkflowEvent(constants.workflowPasses.preTargeting, {activity, token, config, dialog, message}).run();
     if (event) return false;
 }
@@ -12,6 +14,7 @@ async function refundAborted(workflow) {
     if (!workflow.aborted || workflowUtils.getWorkflowProperty(workflow, 'keepConsumption')) return;
     await workflow.refundConsumption?.();
     await workflowUtils.restoreActionEconomy(workflow);
+    if (workflow.item?.requiresConcentration) await effectUtils.endConcentration(workflow.actor, workflow.item);
 }
 async function preItemRoll(workflow) {
     if (game.settings.get('cat', 'diceSoNice') && game.modules.get('dice-so-nice')?.active) diceSoNice.preItemRoll(workflow);
@@ -33,9 +36,14 @@ function removeAntimagicBonuses(process, roll, terms) {
 }
 async function preambleComplete(workflow) {
     await removeAntimagicTargets(workflow);
+    const targetCount = workflow.targets.count;
     let event = await new Events.WorkflowEvent(constants.workflowPasses.targeting, workflow).run();
+    if (targetCount && !workflow.targets.count && !workflow.aborted && !workflow.activity?.target?.template?.type && !workflowUtils.getWorkflowProperty(workflow, 'allowNoTargets')) {
+        if (!event) genericUtils.notify('CAT.Common.NoValidTargets', {type: 'warn', format: {feature: workflow.item?.name}});
+        workflow.aborted = true;
+    }
     await refundAborted(workflow);
-    if (event) return false;
+    if (event || workflow.aborted) return false;
     event = await new Events.WorkflowEvent(constants.workflowPasses.preambleComplete, workflow).run();
     await refundAborted(workflow);
     if (event) return false;

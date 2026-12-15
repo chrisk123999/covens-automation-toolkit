@@ -9,7 +9,7 @@ async function createItem(item, options, userId) {
     if (!queryUtils.isTheGM()) return;
     if (item.compendium) await items.updateHash(item, {create: true});
     if (!item.actor) return;
-    if (item.system.linkedActivity?.item.flags.cat?.automation?.source && !item.flags.cat?.automation?.source) await automationUtils.updateItem(item, {massApply: true});
+    if (!options.cat?.linkedSpell && item.system.linkedActivity?.item.flags.cat?.automation?.source && !item.flags.cat?.automation?.source) await automationUtils.updateItem(item, {massApply: true});
     await automationUtils.updateScales(item);
     if (item.effects.some(effect => effect.flags.cat?.disableCondition?.length) || (item.type === 'equipment' && item.system.equipped)) await effects.refreshDisableConditions(item.actor);
     await new Events.ItemEvent(item, constants.itemPasses.created, {options}).run();
@@ -26,6 +26,7 @@ async function updateItem(item, updates, options, userId) {
     if (item.compendium) await items.updateHash(item);
     if (!item.actor) return;
     await new Events.ItemEvent(item, constants.itemPasses.updated, {options, updates}).run();
+    if (item.type === 'class' && updates.system?.levels !== undefined) await new Events.ItemEvent(item, constants.itemPasses.levelChanged, {options, updates}).run();
     if (!('equipped' in item.system)) return;
     const currentlyEquipped = updates.system?.equipped ?? item.system.equipped;
     const previouslyEquipped = genericUtils.getProperty(options, 'cat.previous.equipped');

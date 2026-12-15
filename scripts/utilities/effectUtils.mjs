@@ -205,6 +205,21 @@ function getActor(effect) {
     if (effect.parent instanceof Item) return effect.parent.actor;
 }
 /**
+ * Whether an actor applied this effect, resolved from the effect's origin activity, item, actor or effect.
+ * @param {ActiveEffect} effect                  Effect to check.
+ * @param {foundry.documents.Actor} sourceActor  Actor that must have applied it.
+ * @returns {boolean}
+ * @example
+ * const mine = actorUtils.getEffects(target.actor).filter(effect => effectUtils.isFromActor(effect, actor));
+ */
+function isFromActor(effect, sourceActor) {
+    const origin = getOriginActivitySync(effect) ?? (effect.origin ? fromUuidSync(effect.origin, {strict: false}) : undefined);
+    let originActor = origin?.actor;
+    if (origin instanceof Actor) originActor = origin;
+    else if (origin?.documentName === 'ActiveEffect') originActor = getActor(origin);
+    return !!originActor && originActor.uuid === sourceActor.uuid;
+}
+/**
  * Every effect with this identifier on the actors of the scene's tokens. Effects on their items are not searched.
  * @param {Scene} scene                                 Scene to search.
  * @param {string} identifier                           Effect identifier to match.
@@ -330,6 +345,7 @@ export default {
     getConcentrationEffect,
     endConcentration,
     getActor,
+    isFromActor,
     getSceneEffects,
     resetDuration,
     getImageConfig,

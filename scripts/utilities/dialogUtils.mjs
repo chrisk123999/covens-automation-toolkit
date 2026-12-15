@@ -320,13 +320,15 @@ async function selectDocumentDialog(title, content, documents, {max = 1, display
     if (combobox) {
         let opts = documents.map(d => {
             let {label, tag} = buildEntry(d);
+            let key = multiKey(d);
             return {
-                value: multiKey(d),
+                value: key,
                 label,
                 tag,
                 image: d.img,
-                weight: weights?.[multiKey(d)] ?? 1,
-                max: maxes?.[multiKey(d)] ?? max
+                weight: weights?.[key] ?? 1,
+                max: maxes?.[key] ?? max,
+                selected: checked.has(key)
             };
         });
         inputs = [['comboboxMulti', [{label: '', name: 'documents', options: {options: opts, amounts: true, maxTotal: max ?? null}}]]];
@@ -402,14 +404,17 @@ async function buildBonusInputs(bonuses, {rolls, workflow, damageRolls, spent, c
         outcome.success
             ? (attack ? 'CAT.OptionalBonus.Hit' : 'CAT.OptionalBonus.Success')
             : (attack ? 'CAT.OptionalBonus.Miss' : 'CAT.OptionalBonus.Failure'));
-    let rollTotal;
+    let rollTotal = bonuses.reduce((sum, b) => {
+        if (!b.active || b.optional || !b.roll.isDeterministic) return sum;
+        return sum + b.roll.clone().evaluateSync().total;
+    }, 0);
     if (rolls?.length) {
         if (rolls.every(r => r._evaluated)) rollTotal = rolls.reduce((t, r) => {
             r.terms.forEach((term, i) => {
                 if (term.faces) genericUtils.setProperty(r.options, 'original.' + i, term.results);
             });
             return t + r.total;
-        }, 0);
+        }, rollTotal);
         rolls = rolls.map(r => {
             if (!r._evaluated) return r;
             const clone = r.clone();
@@ -481,7 +486,7 @@ async function buildBonusInputs(bonuses, {rolls, workflow, damageRolls, spent, c
             }
             formula.groups[0].total = total;
             formula.groups[0].deterministic = deterministic;
-            if (outcomeLabel) formula.groups[0].outcome = anyActive ?  _loc('CAT.OptionalBonus.Unknown') : outcomeLabel;
+            if (outcomeLabel) formula.groups[0].outcome = anyActive ? _loc('CAT.OptionalBonus.Unknown') : outcomeLabel;
         }
     };
     const formulaTag = bonus => {
@@ -754,7 +759,7 @@ async function selectSpellSlots(actor, title, content, {maxAmount, maxAmountMode
         };
     });
     if (!entries.length) return false;
-    const result = await selectDocumentDialog(title, content, entries, {max: maxAmount, maxes, weights, userId});
+    const result = await selectDocumentDialog(title, content, entries, {max: maxAmount, maxes, weights, userId, addNoneDocument: true});
     if (!result) return false;
     if (maxAmount === 1) return [{key: result.id, amount: 1}];
     const slots = result.filter(r => r.amount > 0).map(r => ({key: r.key, amount: r.amount}));

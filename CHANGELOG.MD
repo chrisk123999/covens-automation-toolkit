@@ -1,3 +1,24 @@
+# 1.0.0 Release:
+## Update Notes:
+- Monster feature automations now match a monster's natural weapon with the same identifier, or any weapon when the automation is for that monster. Applying the automation turns the weapon into a monster feature.
+- A use is canceled and refunded when its automations remove every target as invalid, unless the activity has an area.
+- The troubleshooter export is always in English.
+- A cast activity that sets its spell's target to self casts the spell on the caster, whatever is targeted.
+## Bug Fixes:
+- Manual roll prompts left blank now show Dice So Nice dice. Values typed into the prompt still follow its manual roll setting.
+- Pushes and pulls on square grids move the full distance. A Large creature pushed off-center no longer stops a square short.
+- A canceled use of a concentration spell no longer leaves its concentration behind.
+- A spell cast through a cast activity is automated on its first cast.
+- A grapple no longer drops when the grappler drags its target.
+## API Update Notes:
+- New `tokenUtils.getChargeMovementId` checks for a straight-line charge toward a target, counting each movement once.
+- New `actorUtils.isWithinSize` checks that an actor is no larger than a size.
+- New `effectUtils.isFromActor` checks whether an actor applied an effect.
+- New `allowNoTargets` workflow property lets a use go on after the targeting pass removes every target.
+- New `workflowUtils.retarget` drops a target and offers the user another enemy in range.
+- New `levelChanged` item pass runs after a class item's level changes.
+- `compendiumUtils.getFilteredActors` takes `identifiers` and `rules` options. Setting `rules` also searches that ruleset's SRD.
+
 # 0.1.14 Release:
 ## Update Notes:
 - New Allow Automated Animations Sounds setting in Animations, shown while CAT Animations is set to On & Override. The Automated Animations sound still plays on items a CAT animation overrides.

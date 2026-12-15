@@ -681,6 +681,7 @@ async function slideToken(token, {sourceToken, distance = 5, ray, action = 'catF
     } else {
         return;
     }
+    if (token.parent.grid.isSquare) angle = Math.round(angle / (Math.PI / 4)) * (Math.PI / 4);
     const step = gridDistance * Math.sign(travelled);
     let targetPoint;
     for (let travel = travelled; Math.abs(travel) > 0; travel -= step) {
@@ -871,6 +872,23 @@ function getLinearDistanceMoved(token, {toward} = {}) {
     return distanceUtils.toFeet(token.parent, token.measureMovementPath(points.slice(start))?.distance ?? 0);
 }
 /**
+ * Get the id of a token's last movement if it was a straight-line charge toward the target.
+ * @param {foundry.documents.TokenDocument} token   Token that charged.
+ * @param {foundry.documents.TokenDocument} target  Charge target.
+ * @param {number} distance                         Minimum distance in feet.
+ * @param {string} [usedMovementId]                 Id from the previous charge, so a movement only counts once.
+ * @returns {string|undefined}
+ * @example
+ * const movementId = tokenUtils.getChargeMovementId(token, target, 20, item.getFlag('my-module', 'movementId'));
+ * if (movementId) await item.setFlag('my-module', 'movementId', movementId);
+ */
+function getChargeMovementId(token, target, distance, usedMovementId) {
+    const movementId = token?.movementHistory.at(-1)?.movementId;
+    if (!movementId || !target || (usedMovementId && token.movementHistory.some(waypoint => waypoint.movementId === usedMovementId))) return;
+    if (getLinearDistanceMoved(token, {toward: target}) < Number(distance)) return;
+    return movementId;
+}
+/**
  * Measure the movement cost of a path for a token with core's `measureMovementPath`.
  * @param {foundry.documents.TokenDocument} token  Token that moves.
  * @param {Point[]} waypoints                      Points along the path, in canvas pixels.
@@ -909,6 +927,7 @@ export default {
     grappleShoveSizeCheck,
     movementSpent,
     getLinearDistanceMoved,
+    getChargeMovementId,
     measureMovement,
     isOccupied
 };

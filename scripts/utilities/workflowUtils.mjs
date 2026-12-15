@@ -4,7 +4,7 @@
  * @module
  */
 import {constants} from '../lib/_module.mjs';
-import {activityUtils, actorUtils, dialogUtils, distanceUtils, documentUtils, genericUtils, itemUtils, queryUtils, rollUtils} from './_module.mjs';
+import {activityUtils, actorUtils, dialogUtils, distanceUtils, documentUtils, genericUtils, itemUtils, queryUtils, rollUtils, tokenUtils} from './_module.mjs';
 /**
  * Midi workflow options that roll the attack automatically and skip the damage prompt. The attack prompt still follows
  * the rolling user's fast-forward setting, so advantage and situational bonuses can be chosen.
@@ -65,8 +65,8 @@ function isAttackType(workflow, type = 'attack') {
  * @param {object} [options.dialog]                      Usage dialog configuration.
  * @param {object} [options.message]                     Chat message configuration.
  * @param {string} [options.userId]                      Id of the user the roll runs as.
- * @param {number} [options.atLevel]                     Spell level to cast at. Ignored when the actor has no
- *                                                       equivalent slot.
+ * @param {number|string} [options.atLevel]              Spell level or spell slot key to cast at. Ignored when the
+ *                                                       actor has no equivalent slot.
  * @param {boolean|number[]} [options.consumeResources]  `true` or `false` spends all or none of the activity's
  *                                                       consumption. An array of indices spends only those consumption
  *                                                       targets.
@@ -101,7 +101,7 @@ async function completeActivityUse(activity, targets = [], {config = {}, options
         defaultOptions.workflowOptions.autoRollDamage = autoRollDamage;
     }
     if (atLevel) {
-        const spellLabel = actorUtils.getEquivalentSpellSlotName(activity.actor, atLevel);
+        const spellLabel = actorUtils.getSpellSlotKey(activity.actor, atLevel);
         if (spellLabel) defaultConfig.spell = {slot: spellLabel};
     }
     options = {...options, asUser: options.asUser || userId || queryUtils.firstOwner(activity.actor, true)};
@@ -224,8 +224,8 @@ async function spendScaledCost(item, activityIdentifier, amount) {
  * @param {object} [options.dialog]                      Usage dialog configuration.
  * @param {object} [options.message]                     Chat message configuration.
  * @param {string} [options.userId]                      Id of the user the roll runs as.
- * @param {number} [options.atLevel]                     Spell level to cast at. Ignored when the actor has no
- *                                                       equivalent slot.
+ * @param {number|string} [options.atLevel]              Spell level or spell slot key to cast at. Ignored when the
+ *                                                       actor has no equivalent slot..
  * @param {boolean} [options.consumeResources]           Spend the resources the activity consumes. Defaults to true.
  * @param {boolean} [options.spellSlot]                  Spend a spell slot. Defaults to true.
  * @param {boolean} [options.fast]                       Roll the attack automatically and skip the damage prompt. Defaults to false.
@@ -253,7 +253,7 @@ async function completeItemUse(item, targets = [], {config = {}, options = {}, d
         defaultOptions.workflowOptions.autoRollDamage = autoRollDamage;
     }
     if (atLevel) {
-        const spellLabel = actorUtils.getEquivalentSpellSlotName(item.actor, atLevel);
+        const spellLabel = actorUtils.getSpellSlotKey(item.actor, atLevel);
         if (spellLabel) defaultConfig.spell = {slot: spellLabel};
     }
     options = {...options, asUser: options.asUser || userId || queryUtils.firstOwner(item.actor, true)};
@@ -353,11 +353,12 @@ async function syntheticItemDataRoll(itemData, actor, targets = [], {config = {}
  *                                                     Use this activity of the item rather than the item itself.
  * @param {boolean} [options.consumeResources]         Spend the resources the use consumes. Defaults to false.
  * @param {boolean} [options.spellSlot]                Spend a spell slot. Defaults to true.
+ * @param {number} [options.scaling]                   Scaling for the item use.
  * @returns {Promise<MidiQOL.Workflow|undefined>}
  * @example
  * await workflowUtils.specialItemUse(weapon, [target.document], item, {activity: weapon.system.activities.contents[0]});
  */
-async function specialItemUse(item, targets, sourceFeature, {activity, consumeResources = false, spellSlot = true} = {}) {
+async function specialItemUse(item, targets, sourceFeature, {activity, consumeResources = false, spellSlot = true, scaling} = {}) {
     const changes = Object.keys(CONFIG.DND5E.activityTypes).map(type => ({
         key: 'activities[' + type + '].activation.type',
         type: 'override',
@@ -373,7 +374,8 @@ async function specialItemUse(item, targets, sourceFeature, {activity, consumeRe
         duration: {value: 1, units: 'seconds'}
     });
     const effect = await itemUtils.enchantItem(item, effectData);
-    const workflow = activity ? await syntheticActivityRoll(item.system.activities.get(activity.id), targets, {consumeResources, spellSlot}) : await syntheticItemRoll(item, targets, {consumeResources, spellSlot});
+    const options = {config: {scaling}, consumeResources, spellSlot};
+    const workflow = activity ? await syntheticActivityRoll(item.system.activities.get(activity.id), targets, options) : await syntheticItemRoll(item, targets, options);
     if (effect) await documentUtils.deleteDocument(effect);
     return workflow;
 }
@@ -987,6 +989,26 @@ async function removeTargets(workflow, tokens, userId = game.user.id) {
     await updateTargets(workflow, workflow.targets.difference(new Set(tokens)).documents, userId);
 }
 /**
+ * Drop a target and offer another enemy in range. The use goes on with no target if none is picked.
+ * @param {MidiQOL.Workflow} workflow               Workflow in progress.
+ * @param {foundry.documents.TokenDocument} token   Target to drop.
+ * @param {object} [options]                        Additional options.
+ * @param {string} [options.title]                  Dialog title.
+ * @param {string} [options.content]                Dialog prompt.
+ * @example
+ * await workflowUtils.retarget(workflow, sourceToken, {title: effect.name, content: 'CHRISPREMADES.Macros.Legacy.UnbreakableMajesty'});
+ */
+async function retarget(workflow, token, {title, content} = {}) {
+    setWorkflowProperty(workflow, 'allowNoTargets', true);
+    await removeTargets(workflow, [token]);
+    const nearby = tokenUtils.findNearby(workflow.token.document, getRange(workflow), {disposition: 'enemy'}).filter(other => other.id !== token.id && !workflow.targets.has(other));
+    if (!nearby.length) return;
+    const selection = await dialogUtils.selectTargetDialog(title, content, nearby, {skipDeadAndUnconscious: false});
+    if (!selection?.result) return;
+    workflow.targets.add(selection.result);
+    await updateTargets(workflow, workflow.targets.documents);
+}
+/**
  * Rewrite a damage item so the target ends on `targetHP` hit points. A target above `targetHP` also loses all its
  * temporary hit points. A target below `targetHP` is healed up to it. Killing outright means the damage leaves the
  * target at or below its negative maximum hit points.
@@ -1237,6 +1259,7 @@ export default {
     applyWorkflowDamage,
     updateTargets,
     removeTargets,
+    retarget,
     preventZeroHP,
     grantRollModifier,
     bonusAC,

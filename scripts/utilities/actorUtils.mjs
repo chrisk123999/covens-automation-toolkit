@@ -230,6 +230,18 @@ function getSize(actor, returnString) {
     return returnString ? traits?.size : traits?.sizeNumeric;
 }
 /**
+ * Whether the actor is no larger than a size.
+ * @param {foundry.documents.Actor} actor  Actor to check.
+ * @param {string} [size]                  Largest allowed size key. Empty allows any size.
+ * @returns {boolean}
+ * @example
+ * if (!actorUtils.isWithinSize(target.actor, 'lg')) return;
+ */
+function isWithinSize(actor, size) {
+    const limit = CONFIG.DND5E.actorSizes[size]?.numerical;
+    return !!actor && (limit === undefined || getSize(actor) <= limit);
+}
+/**
  * Get one of the actor's movement speeds in feet, converted from the actor's movement units.
  * @param {Actor5e} actor  Actor to read from.
  * @param {string} [type]  Movement type, such as `fly`, or `max` for the fastest. Defaults to `walk`.
@@ -270,9 +282,9 @@ function getEffectByStatusID(actor, id) {
 /**
  * Get the effects responsible for any of the given statuses on the actor. When the status effect was created by DAE to
  * display a condition, the effects granting that condition are returned instead.
- * @param {Actor5e} actor               Actor to search.
- * @param {string[]} ids                Status effect ids to look for.
- * @returns {ActiveEffect[]|undefined}  Undefined when the actor has none of the statuses.
+ * @param {Actor5e} actor    Actor to search.
+ * @param {string[]} ids     Status effect ids to look for.
+ * @returns {ActiveEffect[]} List of status effects or parent effects granting statuses.
  * @example
  * const sources = actorUtils.getStatusSources(actor, ['grappled', 'restrained']);
  */
@@ -288,6 +300,7 @@ function getStatusSources(actor, ids) {
         } else hasStatus.add(effect);
     }
     if (hasStatus.size) return Array.from(hasStatus);
+    return [];
 }
 
 /**
@@ -303,12 +316,7 @@ function getStatusSources(actor, ids) {
 function hasStatusFromActor(actor, statusIds, sourceActor) {
     return getEffects(actor).some(effect => {
         const conditions = effectUtils.getConditions(effect);
-        if (!statusIds.some(id => conditions.has(id))) return false;
-        const origin = effectUtils.getOriginActivitySync(effect) ?? (effect.origin ? fromUuidSync(effect.origin, {strict: false}) : undefined);
-        let originActor = origin?.actor;
-        if (origin instanceof Actor) originActor = origin;
-        else if (origin?.documentName === 'ActiveEffect') originActor = effectUtils.getActor(origin);
-        return !!originActor && originActor.uuid === sourceActor.uuid;
+        return statusIds.some(id => conditions.has(id)) && effectUtils.isFromActor(effect, sourceActor);
     });
 }
 
@@ -813,6 +821,7 @@ export default {
     checkTrait,
     hasSpellSlots,
     getSize,
+    isWithinSize,
     getSpeed,
     getSense,
     getEffectByStatusID,

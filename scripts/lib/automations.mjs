@@ -15,7 +15,7 @@ const fields = foundry.data.fields;
  * @property {string[]} [aliases] Other identifiers this automation also matches, e.g. the SRD's identifier for the same feature.
  * @property {object} [scales] Provide advancement scale data.
  * @property {string} [type] Override the document type.
- * @property {string} [featType] The feature type of a feat document, such as 'class' or 'monster'.
+ * @property {string} [featType] The feat's `system.type.value`. Keeps class automations off monster features and monster automations off other feats.
   */
 
 // TODO: More fully document
@@ -188,6 +188,7 @@ export class RegisteredAutomations {
      * @param {boolean} [options.multiple=false]            Whether to return all matching automations or only one
      * @param {string} [options.monsterIdentifier]          Match using a monster identifier as well. Monster-specific automations never match without it
      * @param {string} [options.type]                       The item type to get automation(s) for
+     * @param {string} [options.featType]                   The item's `system.type.value`, or 'class' on an NPC with class levels
      * @param {string} [options.sourceType]                 A key representing the advancement source for the item, if any, e.g. 'class:cleric'
      * @param {string[]} [options.excludeSources]           Which sources to exclude from consideration, if any
      * @returns {Automation[]|Automation|undefined}
@@ -199,9 +200,10 @@ export class RegisteredAutomations {
             if (source !== 'all' && automation.source !== source) return false;
             if (excludeSources.includes(automation.source)) return false;
             if (automation.monsterIdentifier && automation.monsterIdentifier !== monsterIdentifier) return false;
-            if (type && type !== automation.type) return false;
+            const weaponAsMonsterFeature = type === 'weapon' && !!monsterIdentifier && automation.type === 'feat' && automation.featType === 'monster' && (featType === 'natural' || !!automation.monsterIdentifier);
+            if (type && type !== automation.type && !weaponAsMonsterFeature) return false;
             if (monsterIdentifier && featType !== 'class' && automation.featType === 'class') return false;
-            if (featType && featType !== 'monster' && automation.featType === 'monster') return false;
+            if (featType && featType !== 'monster' && automation.featType === 'monster' && !weaponAsMonsterFeature) return false;
             if (sourceType && automation.sourceType && automation.sourceType !== sourceType && !sourceType.startsWith(automation.sourceType + '-')) return false;
             return true;
         };

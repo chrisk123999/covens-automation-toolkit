@@ -309,19 +309,22 @@ async function selectActor({amount = 1, minCR, maxCR, creatureTypes, excludeMove
  * @param {string[]} [options.creatureSubtypes]  Creature subtypes kept, matched case-insensitively as part of the
  *                                               subtype text.
  * @param {string[]} [options.names]             Actor names kept, matched case-insensitively.
+ * @param {string[]} [options.identifiers]       Actor identifiers kept.
+ * @param {string} [options.rules]               Ruleset kept, `'2014'` or `'2024'`. Also searches that ruleset's SRD.
  * @returns {Promise<object[]>}                  Index entries, one per actor name, sorted by challenge rating then
  *                                               name.
  * @example
  * const entries = await compendiumUtils.getFilteredActors({maxCR: 0.25, creatureTypes: ['beast']});
  * const actor = await fromUuid(entries[0].uuid);
  */
-async function getFilteredActors({packIds, maxCR, creatureTypes, creatureSubtypes, names} = {}) {
+async function getFilteredActors({packIds, maxCR, creatureTypes, creatureSubtypes, names, identifiers, rules} = {}) {
     if (!packIds?.length) packIds = getEnabledCompendiumIds('monsterCompendiums');
+    if (rules) packIds = [...new Set([...packIds, rules === '2024' ? 'dnd5e.actors24' : 'dnd5e.monsters'])];
     const subtypes = (creatureSubtypes ?? []).map(subtype => subtype.toLowerCase());
     const lowerNames = (names ?? []).map(name => name.toLowerCase());
     const found = new Map();
     const packs = packIds.map(packId => game.packs.get(packId)).filter(pack => pack?.documentName === 'Actor');
-    const indexes = await Promise.all(packs.map(pack => pack.getIndex({fields: ['system.details.cr', 'system.details.type', 'type']})));
+    const indexes = await Promise.all(packs.map(pack => pack.getIndex({fields: ['system.details.cr', 'system.details.type', 'system.identifier', 'system.source', 'type']})));
     for (const index of indexes) {
         index.forEach(entry => {
             if (entry.type !== 'npc' || found.has(entry.name)) return;
@@ -330,6 +333,8 @@ async function getFilteredActors({packIds, maxCR, creatureTypes, creatureSubtype
             if (creatureTypes?.length && !creatureTypes.includes(type?.value)) return;
             if (subtypes.length && !subtypes.some(subtype => (type?.subtype ?? '').toLowerCase().includes(subtype))) return;
             if (lowerNames.length && !lowerNames.includes(entry.name.toLowerCase())) return;
+            if (identifiers?.length && !identifiers.includes(entry.system?.identifier || entry.name.slugify())) return;
+            if (rules && (entry.system?.source?.rules || '2014') !== rules) return;
             found.set(entry.name, entry);
         });
     }

@@ -256,13 +256,13 @@ async function setFlag(document, scope, key, value) {
  * @param {object} [options]                      Additional options.
  * @param {boolean} [options.multiple]            Return an array of every match rather than the first.
  * @param {boolean} [options.includeItemEffects]  On an actor, also search the effects on its items.
- * @param {Actor5e} [options.sourceActor]         Only match effects whose origin activity belongs to this actor.
+ * @param {Actor5e} [options.sourceActor]         Only match effects this actor applied.
  * @returns {ActiveEffect|ActiveEffect[]|undefined}
  * @example
  * const effect = documentUtils.getEffectByIdentifier(target.actor, 'hexed', {sourceActor: actor});
  */
 function getEffectByIdentifier(document, identifier, {multiple, includeItemEffects, sourceActor} = {}) {
-    const predicate = effect => getIdentifier(effect) === identifier && (!sourceActor || effectUtils.getOriginActivitySync(effect)?.actor?.uuid === sourceActor.uuid);
+    const predicate = effect => getIdentifier(effect) === identifier && (!sourceActor || effectUtils.isFromActor(effect, sourceActor));
     let effects;
     if (document.documentName === 'Actor') {
         effects = actorUtils.getEffects(document, {includeItemEffects});
@@ -371,22 +371,31 @@ function isMagical(document) {
  * @returns {object}                               Effect data ready for creation.
  * @example
  * const effectData = documentUtils.getBaseEffectData(workflow.activity, {
- *     name: workflow.item.name, img: workflow.item.img, origin: workflow.activity.uuid, identifier: 'blessed',
- *     changes: [{key: 'system.rolls.attack.bonus', type: 'add', value: '1d4'}]
+ *      identifier: 'blessed', changes: [{key: 'system.rolls.attack.bonus', type: 'add', value: '1d4'}]
  * });
  */
 function getBaseEffectData(document, {name, img, origin, identifier, changes = [], duration, ...buildOptions} = {}) {
+    buildOptions ??= {};
     const item = document?.documentName === 'Item' ? document : document?.item;
+    switch (document?.documentName) {
+        case 'Activity':
+            name ??= activityUtils.hasDefaultName(document) ? item.name : document.name;
+            img ??= activityUtils.hasDefaultIcon(document) ? item.img : document.img;
+            duration ??= activityUtils.getEffectDuration(document);
+            buildOptions.activityUuid ??= document.uuid;
+            break;
+        case 'Item':
+            name ??= item.name;
+            img ??= item.img;
+            break;
+    }
     const effectData = {
-        name,
-        img,
-        origin,
+        name, img, origin, duration,
         system: {changes, magical: itemUtils.isMagical(item)}
     };
-    if (duration) {
-        effectData.duration = duration;
-    } else if (document?.documentName === 'Activity') {
-        effectData.duration = activityUtils.getEffectDuration(document);
+    if (document) {
+        if (!origin) dataUtils.setOrigin(effectData, document);
+        buildOptions.rules ??= getRules(document);
     }
     if (identifier) dataUtils.setIdentifier(effectData, identifier);
     return dataUtils.buildEffectData(effectData, buildOptions);
