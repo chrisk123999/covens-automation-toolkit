@@ -324,6 +324,10 @@ async function rollFinished(workflow) {
     const host = getHost(activity);
     if (host) {
         if (activity.type === 'summon' && !request) return;
+        if (workflowUtils.getWorkflowProperty(workflow, 'summon.claimed')) {
+            workflowUtils.setWorkflowProperty(workflow, 'summon.request', request);
+            return;
+        }
         if (await create(host, activity, {...request, workflowOptions: workflow.workflowOptions})) return;
         await workflowUtils.refundUse(workflow);
         await workflowUtils.restoreActionEconomy(workflow);

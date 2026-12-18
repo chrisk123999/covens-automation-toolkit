@@ -4,7 +4,7 @@
  */
 import {grapple as grappleHandler} from '../handlers/_module.mjs';
 import {constants, Events} from '../lib/_module.mjs';
-import {actorUtils, crosshairUtils, dialogUtils, distanceUtils, genericUtils, queryUtils, regionUtils} from './_module.mjs';
+import {activityUtils, actorUtils, crosshairUtils, dialogUtils, distanceUtils, documentUtils, genericUtils, itemUtils, queryUtils, regionUtils} from './_module.mjs';
 /**
  * Movement action for drag ruler. 'catForce' does not consume movement.
  * @typedef {'blink'|'burrow'|'catForce'|'climb'|'crawl'|'displace'|'fly'|'jump'|'swim'|'walk'} MovementAction
@@ -41,6 +41,32 @@ function getDistance(token, target, {wallsBlock, checkCover} = {}) {
     const measure = MidiQOL.measureTokens(token, target, {wallsBlock, includeCover: checkCover});
     if (!measure.ok) return measure.reason === 'blocked' ? -1 : Infinity;
     return distanceUtils.toFeet(token.parent, measure.distance).toNearest(0.01);
+}
+/**
+ * The attack activities of a token's equipped weapons that reach a target.
+ * @param {foundry.documents.TokenDocument} token   Attacking token.
+ * @param {foundry.documents.TokenDocument} target  Token to reach.
+ * @param {object} [options]                        Additional options.
+ * @param {boolean} [options.melee]                 Only melee weapons, and only their melee attacks.
+ * @param {boolean} [options.unarmed]               Include the actor's Unarmed Strike.
+ * @returns {Activity[]}
+ * @example
+ * const attacks = tokenUtils.getWeaponAttacksInReach(token, target, {melee: true});
+ * if (!attacks.length) return;
+ */
+function getWeaponAttacksInReach(token, target, {melee, unarmed} = {}) {
+    if (!token.actor) return [];
+    const distance = getDistance(token, target);
+    if (distance < 0) return [];
+    return token.actor.items.reduce((attacks, item) => {
+        if (item.type !== 'weapon' || !itemUtils.getEquipmentState(item)) return attacks;
+        if (documentUtils.getIdentifier(item) === 'unarmed-strike' ? !unarmed : melee && item.system.attackType !== 'melee') return attacks;
+        const attack = item.system.activities.getByType('attack').find(activity => !melee || activity.actionType === 'mwak');
+        if (!attack) return attacks;
+        const range = activityUtils.getRange(attack, {token}) ?? itemUtils.getRange(item).reach ?? 5;
+        if (distanceUtils.isWithinRange(token.parent, distance, range)) attacks.push(attack);
+        return attacks;
+    }, []);
 }
 /**
  * Whether a target is within a range of a token. Measures with {@link getDistance} and compares with
@@ -125,7 +151,8 @@ function getCombatData(token) {
 }
 /**
  * Find tokens with actors within range of a token through midi-qol. Searches the tokens on the viewed canvas, skips
- * tokens behind walls and drops hidden tokens. The range is rounded to whole grid spaces on gridded scenes.
+ * tokens behind walls and drops hidden tokens unless `includeHidden` is set. The range is rounded to whole grid spaces
+ * on gridded scenes.
  * @param {foundry.documents.TokenDocument} token   Token measured from.
  * @param {number} range                            Range in feet.
  * @param {object} [options]                        Additional options.
@@ -134,18 +161,22 @@ function getCombatData(token) {
  *                                                  a friendly `token`. Defaults to `all`.
  * @param {boolean} [options.includeIncapacitated]  Include incapacitated tokens. Defaults to true.
  * @param {boolean} [options.includeToken]          Include `token` itself. Defaults to false.
+ * @param {boolean} [options.includeHidden]         Include tokens hidden by the GM. Defaults to false.
  * @returns {foundry.documents.TokenDocument[]}
  * @example
  * const enemies = tokenUtils.findNearby(token, 30, {disposition: 'enemy', includeIncapacitated: false});
  */
-function findNearby(token, range, {disposition = 'all', includeIncapacitated = true, includeToken = false} = {}) {
+function findNearby(token, range, {disposition = 'all', includeIncapacitated = true, includeToken = false, includeHidden = false} = {}) {
     const dispositions = {
         all: undefined,
         ally: 1,
         neutral: 0,
         enemy: -1
     };
-    return MidiQOL.findNearby(dispositions[disposition], token.object, distanceUtils.toRangeUnits(token.parent, range) + token.parent.grid.distance / 100, {includeIncapacitated, includeToken}).map(placeable => placeable.document).filter(token => !token.hidden);
+    const nearby = MidiQOL.findNearby(dispositions[disposition], token.object, distanceUtils.toRangeUnits(token.parent, range) + token.parent.grid.distance / 100, {includeIncapacitated, includeToken}).map(placeable => placeable.document);
+    if (!includeHidden) return nearby;
+    const hidden = token.parent.tokens.filter(other => other.hidden && other !== token && other.actor && (dispositions[disposition] === undefined || other.disposition === token.disposition * dispositions[disposition]) && (includeIncapacitated || !MidiQOL.checkIncapacitated(other.actor)) && getDistance(token, other, {wallsBlock: true}).between(0, range));
+    return nearby.concat(hidden);
 }
 /**
  * Move a token along a path, delegating to a GM when the user lacks permission.
@@ -903,6 +934,7 @@ export default {
     getSavedCastData,
     getDistance,
     isWithinDistance,
+    getWeaponAttacksInReach,
     checkCover,
     isEnemy,
     getCombatData,

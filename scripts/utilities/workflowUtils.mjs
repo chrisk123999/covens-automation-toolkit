@@ -53,6 +53,20 @@ function isAttackType(workflow, type = 'attack') {
     return constants[field].includes(getActionType(workflow));
 }
 /**
+ * Whether the workflow is an opportunity attack, an attack made outside the attacker's turn in combat.
+ * @param {MidiQOL.Workflow} workflow  Workflow in progress.
+ * @returns {boolean}
+ * @example
+ * if (!workflowUtils.isOpportunityAttack(workflow)) return;
+ */
+function isOpportunityAttack(workflow) {
+    if (!isAttackType(workflow, 'attack')) return false;
+    if (workflow.workflowOptions?.['gambits-premades']?.opportunityAttack) return true;
+    if (workflow.AoO) return true;
+    if (workflow.workflowOptions?.notReaction || !workflow.actor?.inCombat || workflow.activity?.activation?.type === 'special') return false;
+    return game.combat?.combatant?.actor?.uuid !== workflow.actor.uuid;
+}
+/**
  * Use an activity through `MidiQOL.completeActivityUse` without the usage dialog. The roll runs as `userId`, or as the
  * actor's first active player owner with the GM as fallback. Unless `consumeResources` is given, every consumption
  * target is spent except combat-only ones outside combat; cast activities skip this default.
@@ -1218,6 +1232,7 @@ function damageMultiplier(ditem, damageTypes = []) {
 export default {
     getActionType,
     isAttackType,
+    isOpportunityAttack,
     completeActivityUse,
     syntheticActivityRoll,
     syntheticActivityDataRoll,

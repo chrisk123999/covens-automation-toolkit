@@ -567,7 +567,8 @@ function linkedPeerMemberships(token) {
 function pickTriggered(target, candidates, event) {
     if (!target.actor) return [];
     const eligible = candidates.filter(({entry}) => entry.descriptor.triggers?.some(trigger => trigger.event === event) && isEnabled(entry, target.actor));
-    return Array.from(pickWinners(eligible).values()).map(candidate => candidate.entry);
+    const stacks = ({entry}) => entry.descriptor.triggers.some(trigger => trigger.event === event && trigger.stack);
+    return [...eligible.filter(stacks), ...pickWinners(eligible.filter(candidate => !stacks(candidate))).values()].map(candidate => candidate.entry);
 }
 async function runTriggers(target, entries, event, turnKey) {
     for (const entry of entries) {
@@ -580,10 +581,12 @@ async function runTriggers(target, entries, event, turnKey) {
                 continue;
             }
             if (!activity.item?.actor?.items.has(activity.item.id)) continue;
-            if (trigger.oncePerTurn && turnKey) {
+            if (trigger.oncePerCombat && !turnKey) continue;
+            const limitKey = trigger.oncePerCombat ? turnKey.split('.')[0] : trigger.oncePerTurn ? turnKey : undefined;
+            if (limitKey) {
                 const stampKey = entry.key + '.' + (target.actorLink ? target.actorId : target.id) + '.' + activity.id;
-                if (state.stamps.get(stampKey) === turnKey) continue;
-                state.stamps.set(stampKey, turnKey);
+                if (state.stamps.get(stampKey) === limitKey) continue;
+                state.stamps.set(stampKey, limitKey);
             }
             await workflowUtils.syntheticActivityRoll(activity, [target]);
         }
