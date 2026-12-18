@@ -278,6 +278,22 @@ function getDependencies(activity) {
 }
 
 /**
+ * The identifiers of the items whose uses this activity consumes.
+ * @param {Activity} activity  Activity to read from.
+ * @returns {string[]}         Items that cannot be found give `undefined`.
+ * @example
+ * if (activityUtils.getConsumedIdentifiers(activity).includes('channel-divinity')) return;
+ */
+function getConsumedIdentifiers(activity) {
+    return (activity.consumption?.targets ?? []).filter(target => target.type === 'itemUses').map(target => {
+        if (!target.target) return documentUtils.getIdentifier(activity.item);
+        if (target.target.includes(':')) return target.target.split(':')[1];
+        const item = activity.actor?.items.get(target.target);
+        return item && documentUtils.getIdentifier(item);
+    });
+}
+
+/**
  * The uses this activity restores through consumption targets with a negative cost. Only item uses and spell slots are
  * returned.
  * @param {Activity} activity                             Activity to read from.
@@ -386,6 +402,7 @@ export default {
     getRange,
     getTemplateSize,
     getDependencies,
+    getConsumedIdentifiers,
     getRecoveryPools,
     hasDefaultIcon,
     hasDefaultName,

@@ -42,7 +42,7 @@ function descriptor({document}) {
         effect: config.effect,
         value: config.value ? {formula: config.value, stacking: config.stackHighest ? 'highest' : 'nearest'} : undefined,
         enterOnCreate: config.enterOnCreate,
-        triggers: Object.entries(triggerKeys).filter(([, key]) => config[key]).map(([event, key]) => ({event, activity: config[key], oncePerTurn: config.oncePerTurn})),
+        triggers: Object.entries(triggerKeys).filter(([, key]) => config[key]).map(([event, key]) => ({event, activity: config[key], oncePerTurn: config.oncePerTurn, oncePerCombat: config.oncePerCombat, stack: config.stackTriggers})),
         filter: getFilter(config.filter)
     };
     if (!config.enemyEffect) return base;
@@ -202,6 +202,20 @@ const aura = {
             category: 'behavior',
             label: 'CAT.Macros.Aura.OncePerTurn.Label',
             hint: 'CAT.Macros.Aura.OncePerTurn.Hint'
+        },
+        oncePerCombat: {
+            default: false,
+            type: 'checkbox',
+            category: 'behavior',
+            label: 'CAT.Macros.Aura.OncePerCombat.Label',
+            hint: 'CAT.Macros.Aura.OncePerCombat.Hint'
+        },
+        stackTriggers: {
+            default: false,
+            type: 'checkbox',
+            category: 'behavior',
+            label: 'CAT.Macros.Aura.StackTriggers.Label',
+            hint: 'CAT.Macros.Aura.StackTriggers.Hint'
         },
         filter: {
             default: '',

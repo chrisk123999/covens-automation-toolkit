@@ -1,3 +1,16 @@
+# 1.0.1 Release:
+## Update Notes:
+- Aura triggers can fire once per combat for each creature.
+- Aura triggers can roll for every source of the aura, not only the nearest.
+- Identifier lookups and consumption targets also find items under an automation alias, such as Ki for Monk's Focus.
+## API Update Notes:
+- New `tokenUtils.getWeaponAttacksInReach` returns the attack activities of a token's equipped weapons that reach a target.
+- New `activityUtils.getConsumedIdentifiers` returns the identifiers of the items an activity consumes uses from.
+- New `workflowUtils.isOpportunityAttack` checks whether a workflow is an opportunity attack.
+- `tokenUtils.findNearby` can include tokens hidden by the GM.
+- `dialogUtils.selectDamageType` can offer to keep the current damage type.
+- A macro can set the `summon.claimed` workflow property to stop the summon generic from creating its creatures.
+
 # 1.0.0 Release:
 ## Update Notes:
 - Monster feature automations now match a monster's natural weapon with the same identifier, or any weapon when the automation is for that monster. Applying the automation turns the weapon into a monster feature.

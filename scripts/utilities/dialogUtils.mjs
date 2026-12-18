@@ -774,6 +774,7 @@ async function selectSpellSlots(actor, title, content, {maxAmount, maxAmountMode
  * @param {string} content                      Text shown above the buttons.
  * @param {object} [options]                    Additional options.
  * @param {boolean} [options.addNo]             Append a No button that returns false.
+ * @param {string} [options.keep]              Append a Keep button for this current type that returns false, in place of No.
  * @param {string} [options.userId]             User the dialog is shown to. Defaults to the current user.
  * @param {'alphabetical'|null} [options.sort]  Sort the buttons by label. Unsorted by default.
  * @param {'combat'|'cast'} [options.remember]  Offer to reuse the choice for the rest of this combat or cast.
@@ -786,7 +787,7 @@ async function selectSpellSlots(actor, title, content, {maxAmount, maxAmountMode
  * const damageType = await dialogUtils.selectDamageType(['acid', 'cold', 'fire', 'lightning', 'thunder'], item.name, 'Choose a damage type');
  * if (!damageType) return;
  */
-async function selectDamageType(damageTypes, title, content, {addNo = false, userId = game.user.id, sort = null, remember, rememberKey} = {}) {
+async function selectDamageType(damageTypes, title, content, {addNo = false, keep, userId = game.user.id, sort = null, remember, rememberKey} = {}) {
     if (!damageTypes?.length) return false;
     const key = remember && rememberKey?.scopeId ? [remember, rememberKey.scopeId, rememberKey.uuid, [...damageTypes].sort().join(',')].join('|') : undefined;
     if (key && rememberedChoices.has(key)) return rememberedChoices.get(key);
@@ -798,7 +799,9 @@ async function selectDamageType(damageTypes, title, content, {addNo = false, use
     if (sort === 'alphabetical') buttons.sort((a, b) => String(a.label).localeCompare(String(b.label), 'en', {sensitivity: 'base'}));
     const groups = damageTypes.length > 4 ? Object.keys(constants.damageTypeGroups) : [undefined];
     const inputs = groups.map(group => ['button', buttons.filter(button => !group || button.group === group), {displayAsRows: true, legend: group && constants.damageTypeGroups[group]}]).filter(([, fields]) => fields.length);
-    if (addNo) inputs.push(['button', [{label: 'COMMON.No', name: false, options: {image: constants.damageIcons.no}}], {displayAsRows: true}]);
+    const kept = keep && damageTypeOptions.find(o => o.value === keep);
+    if (keep) inputs.push(['button', [{label: _loc('CAT.Dialog.Keep', {type: _loc(kept?.label ?? keep)}), name: false, options: {image: kept?.image, invertColor: kept?.invertColor}}], {displayAsRows: true}]);
+    else if (addNo) inputs.push(['button', [{label: 'COMMON.No', name: false, options: {image: constants.damageIcons.no}}], {displayAsRows: true}]);
     if (key) inputs.push(['checkbox', [{label: _loc('CAT.Dialog.Remember.' + remember.capitalize()), name: 'remember'}]]);
     const result = await runDialog(userId, title, content, inputs, undefined, {width: 400});
     const choice = result?.buttons ?? false;

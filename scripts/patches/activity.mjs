@@ -109,13 +109,24 @@ async function castUse(wrapped, ...args) {
     if (spell) await automationUtils.updateItem(spell, {massApply: true});
     return wrapped(...args);
 }
+function remapConsumptionTarget(wrapped, target) {
+    const remapped = wrapped(target);
+    if (!this.actor || this.actor.items.has(remapped) || !target || foundry.utils.parseUuid(target)?.type === 'Item') return remapped;
+    const [type, identifier] = target.includes(':') ? target.split(':', 2) : [undefined, target];
+    for (const alias of constants.automations.getAliases(identifier)) {
+        const item = this.actor.identifiedItems.get(alias, {type})?.first();
+        if (item) return item.id;
+    }
+    return remapped;
+}
 const patches = [
     {path: 'dnd5e.documents.activity.AttackActivity.prototype.availableAbilities', fn: availableAbilities,   wrapType: 'MIXED'},
     {path: 'dnd5e.dataModels.activity.SaveActivityData.prototype.ability',         fn: checkSaveAbility,     wrapType: 'OVERRIDE'},
     {path: 'dnd5e.dataModels.activity.CheckActivityData.prototype.ability',        fn: checkSaveAbility,     wrapType: 'OVERRIDE'},
     {path: 'dnd5e.documents.activity.SaveActivity.prototype.prepareFinalData',     fn: prepareFinalDataSave, wrapType: 'WRAPPER'},
     {path: 'dnd5e.dataModels.activity.AttackActivityData.prototype.getAttackData', fn: getAttackData,        wrapType: 'WRAPPER'},
-    {path: 'dnd5e.documents.activity.CastActivity.prototype.use',                  fn: castUse,              wrapType: 'WRAPPER'}
+    {path: 'dnd5e.documents.activity.CastActivity.prototype.use',                  fn: castUse,              wrapType: 'WRAPPER'},
+    {path: 'dnd5e.dataModels.activity.BaseActivityData.prototype._remapConsumptionTarget', fn: remapConsumptionTarget, wrapType: 'WRAPPER'}
 ];
 function patch(enabled) {
     if (enabled) {

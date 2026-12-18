@@ -890,6 +890,7 @@
             }
         },
         "Dialog": {
+            "Keep": "Keep {type}",
             "Remember": {
                 "Combat": "Don't ask again this combat",
                 "Cast": "Don't ask again this cast",
@@ -1803,6 +1804,10 @@
                     "Label": "Include Self",
                     "Hint": "The source token is inside its own aura."
                 },
+                "OncePerCombat": {
+                    "Label": "Once Per Combat",
+                    "Hint": "Each activity rolls at most once per token per combat, and never outside combat."
+                },
                 "OncePerTurn": {
                     "Label": "Once Per Turn",
                     "Hint": "Each activity rolls at most once per token per turn."
@@ -1822,6 +1827,10 @@
                 "StackHighest": {
                     "Label": "Highest Value Wins",
                     "Hint": "When several sources project this aura, the one with the highest value applies. Otherwise the nearest source applies."
+                },
+                "StackTriggers": {
+                    "Label": "Stack Triggers",
+                    "Hint": "Every source of this aura rolls its activities, instead of only the nearest source."
                 },
                 "TargetDisable": {
                     "Label": "Target Disabled By",

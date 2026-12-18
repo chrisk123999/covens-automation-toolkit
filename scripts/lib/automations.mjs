@@ -148,6 +148,26 @@ export class RegisteredAutomations {
     sources = new Set();
 
     /**
+     * @type {Map<string, Set<string>>|undefined}
+     */
+    #aliases;
+
+    /**
+     * The aliases of every automation registered under an identifier.
+     * @param {string} identifier
+     * @returns {Set<string>}
+     */
+    getAliases(identifier) {
+        this.#aliases ??= [...this.automations.values()].reduce((map, automation) => {
+            if (!automation.aliases?.length) return map;
+            if (!map.has(automation.identifier)) map.set(automation.identifier, new Set());
+            automation.aliases.forEach(alias => map.get(automation.identifier).add(alias));
+            return map;
+        }, new Map());
+        return this.#aliases.get(identifier) ?? new Set();
+    }
+
+    /**
      * @type {Object}
      */
     sourceNames = {};
@@ -241,6 +261,7 @@ export class RegisteredAutomations {
             aliases: data.aliases
         });
         this.automations.set(data.uuid, automation);
+        this.#aliases = undefined;
         this.sources.add(data.source);
         Logging.addEntry(Logging.DEBUG, 'Automation Registered: ' + data.identifier + ' from ' + data.source + ' with version ' + data.version);
         return true;
@@ -359,6 +380,7 @@ export class RegisteredAutomations {
         for (const [uuid, automation] of this.automations.entries()) {
             if (automation.source === source) this.automations.delete(uuid);
         }
+        this.#aliases = undefined;
         if (this.automations.size !== initialSize) {
             this.sources.delete(source);
             Logging.addEntry(Logging.DEBUG, 'Unregistered all automations from source: ' + source);
@@ -371,12 +393,14 @@ export class RegisteredAutomations {
                 this.automations.delete(uuid);
             }
         }
+        this.#aliases = undefined;
         if (this.automations.size !== initialSize) {
             Logging.addEntry(Logging.DEBUG, 'Unregistered automation: ' + identifier + ' from ' + source + ' (' + rules + ')');
         }
     }
     unregisterUuid(uuid) {
         if (this.automations.delete(uuid)) {
+            this.#aliases = undefined;
             Logging.addEntry(Logging.DEBUG, 'Unregistered automation with uuid: ' + uuid);
         }
     }
