@@ -389,8 +389,8 @@ async function deleted({document, summon}) {
     if (identifiers.length) await itemUtils.rehideActivities(item, identifiers, {favorite: config.favorite});
 }
 async function deleteActiveEffect(effect) {
-    if (!queryUtils.isTheGM()) return;
-    const summons = summonUtils.getSummons(effect.parent).filter(summon => summon.actor?.flags.cat?.summonHostileParent === effect.uuid);
+    if (!queryUtils.isTheGM() || !effect.actor) return;
+    const summons = summonUtils.getSummons(effect.actor).filter(summon => summon.actor?.flags.cat?.summonHostileParent === effect.uuid);
     for (const summon of summons) {
         await Promise.all(actorUtils.getTokens(summon.actor).map(token => documentUtils.update(token, {disposition: CONST.TOKEN_DISPOSITIONS.HOSTILE})));
         await documentUtils.update(summon.actor, {'prototypeToken.disposition': CONST.TOKEN_DISPOSITIONS.HOSTILE, 'flags.cat.-=summonHostileParent': null});
