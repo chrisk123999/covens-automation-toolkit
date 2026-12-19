@@ -404,6 +404,19 @@ function getEquivalentSpellSlotName(actor, level, {canCast = false} = {}) {
 }
 
 /**
+ * How many slots of a level an actor has left, pact slots included.
+ * @param {Actor5e} actor
+ * @param {number} level
+ * @returns {number}
+ * @example
+ * if (!actorUtils.getAvailableSpellSlots(actor, 3)) return;
+ */
+function getAvailableSpellSlots(actor, level) {
+    const spells = actor?.system.spells;
+    if (!spells) return 0;
+    return Object.values(spells).reduce((total, slot) => slot.max && slot.level === level ? total + slot.value : total, 0);
+}
+/**
  * Find the `system.spells` key for a slot level, including pact slots. A value that is already a key, such as `pact`,
  * is returned as is.
  * @param {foundry.documents.Actor} actor  Actor to read from.
@@ -829,6 +842,7 @@ export default {
     getItemByIdentifier,
     getItemByIdentifiers,
     getEquivalentSpellSlotName,
+    getAvailableSpellSlots,
     getSpellSlotKey,
     spendSpellSlots,
     recoverSpellSlots,

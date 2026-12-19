@@ -1,12 +1,25 @@
 # 1.0.1 Release:
 ## Update Notes:
-- Aura triggers can fire once per combat for each creature.
-- Aura triggers can roll for every source of the aura, not only the nearest.
+- Aura triggers can fire once per combat for each creature, and roll for every source of the aura, not only the nearest.
+- CatKit shows or hides dependent generic options as soon as the option they depend on changes.
+- The settings window only adds a credits section to modules whose authors set a Ko-fi or Patreon link for CAT.
 - Identifier lookups and consumption targets also find items under an automation alias, such as Ki for Monk's Focus.
+## Bug Fixes:
+- Items with a default identifier, such as `new-spell`, never match an automation. Automations with such an identifier log an error and are not registered.
+- An activity with a low save DC no longer skips its own macros when it also has an actor-wide one.
+- Scaled optional damage bonuses no longer lose their ability modifier.
+- Mass apply no longer skips a spell cast from an item when its source differs from the one the item now links to.
+- Effects that end when another creature attacks also end once their source is gone.
+- No more libWrapper conflict warning with DDB Importer over consumption targets.
 ## API Update Notes:
-- New `tokenUtils.getWeaponAttacksInReach` returns the attack activities of a token's equipped weapons that reach a target.
+- New `activityUtils.getAvailableResource` and `actorUtils.getAvailableSpellSlots` return how much of a resource an actor has left.
 - New `activityUtils.getConsumedIdentifiers` returns the identifiers of the items an activity consumes uses from.
+- New `activityUtils.getDefaultConsumption` returns the resources an activity spends by default.
+- New `activityUtils.getScalingOptions` and `activityUtils.getMaxScaling` return the scaling an actor can pay for, and `activityUtils.getScaledFormula` the damage or healing formula at a scaling step.
+- New `dialogUtils.selectScaling` prompts for an activity's scaling, showing each choice's cost and dice, with a checkbox per cost.
+- New `tokenUtils.getWeaponAttacksInReach` returns the attack activities of a token's equipped weapons that reach a target.
 - New `workflowUtils.isOpportunityAttack` checks whether a workflow is an opportunity attack.
+- New `withFormulaScaling` on roll and damage bonuses scales a custom formula. These bonuses also spend the scaling picked on their slider, and pay their costs even with no activity set to roll.
 - `tokenUtils.findNearby` can include tokens hidden by the GM.
 - `dialogUtils.selectDamageType` can offer to keep the current damage type.
 - A macro can set the `summon.claimed` workflow property to stop the summon generic from creating its creatures.

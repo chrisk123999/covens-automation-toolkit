@@ -127,13 +127,14 @@
 }
 
 .cat-combobox-tags {
+    gap: 0.2rem;
     display: inline-flex;
     flex: 0 0 auto;
-    gap: 0.2rem;
 }
 
 .cat-combobox-tag {
     font-variant-numeric: tabular-nums;
+    text-box: trim-both cap alphabetic;
     flex: 0 0 auto;
     padding: 0.25rem 0.4rem;
     border: 1px solid var(--cat-border-light);
@@ -141,7 +142,6 @@
     color: var(--cat-text-muted);
     font-size: 0.75em;
     line-height: 1.4;
-    text-box: trim-both cap alphabetic;
     text-transform: uppercase;
     letter-spacing: 0.02em;
     white-space: nowrap;
@@ -701,6 +701,15 @@ cat-multi-combobox {
         width: 0;
         min-width: 100%;
         color: var(--cat-text-muted);
+
+        > .die-icon {
+            display: inline-block;
+            width: 1.125rem;
+            height: 1.125rem;
+            margin-right: var(--cat-space-xs);
+            border: none;
+            vertical-align: middle;
+        }
     }
 
     .form-group.combo {
@@ -1059,6 +1068,10 @@ cat-multi-combobox {
 
             &.stacked {
                 flex-direction: column;
+            }
+
+            &:not(.stacked) > .btn {
+                flex: 1 1 auto;
             }
         }
 
@@ -2765,9 +2778,9 @@ cat-multi-combobox {
 
     &.cat-troubleshooter {
         .cat-troubleshooter-recorder {
+            gap: var(--cat-space-sm);
             display: flex;
             flex-direction: column;
-            gap: var(--cat-space-sm);
 
             p {
                 margin: 0;
@@ -3022,6 +3035,7 @@ cat-multi-combobox {
 
     .cat-hidden-activity-icon {
         --cat-icon-size: 24px;
+
         display: flex;
         flex: 0 0 var(--cat-icon-size);
         justify-content: center;

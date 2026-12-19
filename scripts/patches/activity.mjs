@@ -134,6 +134,7 @@ function patch(enabled) {
             Logging.addEntry(Logging.DEBUG, 'Patching: ' + entry.path, {force: true});
             libWrapper.register('cat', entry.path, entry.fn, entry.wrapType);
         }
+        libWrapper.ignore_conflicts('cat', 'ddb-importer', 'dnd5e.dataModels.activity.BaseActivityData.prototype._remapConsumptionTarget');
     } else {
         for (const entry of patches) {
             Logging.addEntry(Logging.DEBUG, 'Unpatching: ' + entry.path, {force: true});

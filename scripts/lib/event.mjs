@@ -259,7 +259,7 @@ class CatEvent {
                 } else {
                     selectedTrigger = group.find(j => j.castData.castLevel === maxLevel);
                 }
-                winningTriggers.add(selectedTrigger);
+                winningTriggers.add(group.find(trigger => trigger.document.uuid === selectedTrigger.document.uuid));
             });
 
         } else {

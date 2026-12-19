@@ -901,6 +901,12 @@
                 "First": "First Roll: {total}",
                 "Second": "Second Roll: {total}"
             },
+            "Scaling": {
+                "SlotsAvailable": "Slots available: {slots}",
+                "SpellSlot": "Spell Slot",
+                "Unavailable": "{level} is not available.",
+                "UsesAvailable": "{available} {uses} available"
+            },
             "Request": {
                 "Approved": "Approved",
                 "Automatic": "Automatic Approval",

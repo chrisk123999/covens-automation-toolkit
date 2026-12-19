@@ -543,16 +543,17 @@ async function relinkCastActivities(documentData) {
     }
 }
 /**
- * Whether dnd5e already removed or replaced the item.
- * @param {Item5e} item  Item to check.
+ * Whether dnd5e removed or replaced the item since its update was prepared.
+ * @param {Item5e} item         Item to check.
+ * @param {string} [spellUuid]  The spell its cast activity linked to when the update was prepared.
  * @returns {boolean}
  */
-function isReplaced(item) {
+function isReplaced(item, spellUuid = item.system.linkedActivity?.spell?.uuid) {
     const actor = item.parent;
     if (!(actor instanceof Actor)) return false;
     if (!actor.items.has(item.id)) return true;
     if (!item.flags.dnd5e?.cachedFor || !item.system.linkedActivity) return false;
-    return item.system.linkedActivity.spell?.uuid !== item._stats.compendiumSource;
+    return item.system.linkedActivity.spell?.uuid !== spellUuid;
 }
 /**
  * Whether an image is a system or DDBI placeholder that an automation's own image may replace.
@@ -603,8 +604,9 @@ async function updateItem(item, {source, rules, skipEvent, openSheet, massApply 
  */
 async function updateItems(entries, {skipEvent, massApply = false, onProgress} = {}) {
     const prepared = (await Promise.all(entries.map(async ({item, source, rules = documentUtils.getRules(item)}) => {
+        const spellUuid = item.system.linkedActivity?.spell?.uuid;
         const result = await prepareItemUpdate(item, {source, rules});
-        return result && {item, ...result};
+        return result && {item, spellUuid, ...result};
     }))).filter(Boolean);
     const options = {recursive: false, diff: false};
     for (const [key, group] of Map.groupBy(prepared, entry => entry.item.actor ?? entry.item.pack ?? null)) {
@@ -614,20 +616,20 @@ async function updateItems(entries, {skipEvent, massApply = false, onProgress} =
             const directIds = new Set(direct.map(entry => entry.item.id));
             const orphanIds = key.items.filter(item => directIds.has(item.flags.dnd5e?.cachedFor?.split('.')[2]) && !item.system.linkedActivity).map(item => item.id);
             if (orphanIds.length) await documentUtils.deleteEmbeddedDocuments(key, 'Item', orphanIds);
-            const remaining = cached.filter(entry => !isReplaced(entry.item));
+            const remaining = cached.filter(entry => !isReplaced(entry.item, entry.spellUuid));
             if (remaining.length) await documentUtils.updateEmbeddedDocuments(key, 'Item', remaining.map(entry => entry.documentData), options);
-            const scaleUpdates = group.filter(entry => !isReplaced(entry.item)).reduce((all, entry) => collectScaleUpdates(entry.item, entry.automation, all), []);
+            const scaleUpdates = group.filter(entry => !isReplaced(entry.item, entry.spellUuid)).reduce((all, entry) => collectScaleUpdates(entry.item, entry.automation, all), []);
             if (scaleUpdates.length) await documentUtils.updateEmbeddedDocuments(key, 'Item', scaleUpdates);
         } else {
             await documentUtils.modifyBatch([{action: 'update', documentName: 'Item', pack: key ?? undefined, updates: group.map(entry => entry.documentData), ...options}]);
         }
     }
-    const updated = prepared.map(entry => entry.item);
     for (const [index, {item}] of entries.entries()) {
-        if (!skipEvent && item.actor && updated.includes(item) && !isReplaced(item)) await itemEvents.itemMedkit(item, {massApply});
+        const entry = prepared.find(entry => entry.item === item);
+        if (!skipEvent && item.actor && entry && !isReplaced(item, entry.spellUuid)) await itemEvents.itemMedkit(item, {massApply});
         onProgress?.(index + 1, item);
     }
-    return updated;
+    return prepared.map(entry => entry.item);
 }
 async function prepareItemUpdate(item, {source, rules}) {
     if (isReplaced(item)) return;

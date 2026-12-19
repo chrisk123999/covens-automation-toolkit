@@ -2,6 +2,7 @@
 import {Logging} from '../lib/_module.mjs';
 import {documentUtils, genericUtils, itemUtils} from '../utilities/_module.mjs';
 const fields = foundry.data.fields;
+const defaultIdentifier = /^(new-)?(background|class|consumable|container|equipment|facility|feature|item|loot|renown|species|spell|subclass|tool|weapon)(-\d+)?$/;
 
 /**
  * @typedef {Object} AutomationData
@@ -214,6 +215,7 @@ export class RegisteredAutomations {
      * @returns {Automation[]|Automation|undefined}
      */
     getAutomationByIdentifier(identifier, {rules = 'all', source = 'all', multiple = false, monsterIdentifier, type, featType, sourceType, excludeSources = []} = {}) {
+        if (defaultIdentifier.test(identifier)) return multiple ? [] : undefined;
         const predicate = automation => {
             if (automation.identifier !== identifier && !automation.aliases?.includes(identifier)) return false;
             if (rules !== 'all' && automation.rules !== 'all' && automation.rules !== rules) return false;
@@ -248,6 +250,10 @@ export class RegisteredAutomations {
         const validationError = this.#automationsSchema.validate(data);
         if (validationError) {
             Logging.addRegistrationError(data, 'automation', validationError.asError());
+            return false;
+        }
+        if (defaultIdentifier.test(data.identifier)) {
+            Logging.addRegistrationError(data, 'automation', new Error(`${data.uuid} from ${data.source} still has the default identifier "${data.identifier}" and was not registered. Give the item its own identifier.`));
             return false;
         }
         const automation = new Automation(data.source, data.rules, data.identifier, data.uuid, data.version, {

@@ -163,27 +163,9 @@ class RollBonus {
     }
     #getMaxScaling(override) {
         if (typeof override === 'number') return override;
-        if (!this.activity?.canScale || this.document.documentName === 'ActiveEffect') return 0;
-        let value = Infinity;
-        const actor = this.actor;
-        if (this.activity.consumption.scaling.max) {
-            const max = rollUtils.rollDiceSync(this.activity.consumption.scaling.max, {document: this.activity})?.total;
-            if (max !== undefined) value = max;
-        }
-        const slot = () => Math.min(value, Math.max(Object.values(actor.system.spells)
-            .reduce((max, spell) => spell.value ? Math.max(spell.level, max) : max, -1) - this.activity.item.system.level + 1, 0));
-        if (this.activity.isSpell) value = this.activity.item.system.linkedActivity ? 0 : slot();
-        for (const target of this.activity.consumption.targets) {
-            const baseCost = target._resolveHintCost({scaling: 0}).simplifiedCost;
-            const scaledCost = target._resolveHintCost({scaling: 1}).simplifiedCost;
-            const stepCost = scaledCost - baseCost;
-            if (stepCost <= 0) continue;
-            const available = RollBonus.GetResource({consumption: target, actor, scaling: 0}).available;
-            const limit = Math.max(0, Math.floor((available - baseCost) / stepCost));
-            if (limit === 0) return 0;
-            if (limit + 1 < value) value = limit + 1;
-        }
-        return value === Infinity ? 0 : value;
+        if (!this.activity || this.document.documentName === 'ActiveEffect') return 0;
+        const max = activityUtils.getMaxScaling(this.activity, {actor: this.actor});
+        return max === Infinity ? 0 : max;
     }
     #getActor(override) {
         if (override) return override;
@@ -399,6 +381,32 @@ class RollBonus {
         this.#bonusScaling = this.constructor.defaultBonusScaling;
         return this;
     }
+    /** Scales a custom formula by its `@scaling`, or else by the damage scaling of {@link activity|this.activity}.
+     * @param {string} formula
+     * @returns {this} */
+    withFormulaScaling(formula) {
+        this.maxScaling = this.#getMaxScaling();
+        if (!this.activity?.canScale || this.document.documentName === 'ActiveEffect') return this;
+        const usesScaling = /@scaling\b/.test(formula);
+        const scaling = this.activity.damage?.parts?.[0]?.scaling;
+        if (!usesScaling && !(scaling?.mode && (scaling.formula || (scaling.number && this.roll.dice.length)))) {
+            this.maxScaling = 0;
+            return this;
+        }
+        this.#bonusScaling = ({bonus}) => {
+            const increase = bonus.scalingIncrease;
+            const roll = rollUtils.simplify(new bonus.rollClass(formula, {...bonus.roll.data, scaling: new dnd5e.documents.Scaling(increase)}, bonus.roll.options));
+            const steps = scaling?.mode === 'half' ? Math.floor(increase / 2) : increase;
+            if (usesScaling || !steps) return roll;
+            const dieTerm = roll.terms.find(i => i.faces);
+            if (dieTerm) dieTerm.number += (scaling.number ?? 0) * steps;
+            roll.resetFormula();
+            if (!scaling.formula) return roll;
+            const extra = new Roll(scaling.formula).alter(steps, 0, {multiplyNumeric: true});
+            return rollUtils.simplify(new bonus.rollClass(`${roll.formula} + ${extra.formula}`, roll.data, roll.options));
+        };
+        return this;
+    }
     /** @param {OnUse} use @returns {this} */
     withOnUse(use) {
         if (typeof use !== 'function') return this;
@@ -458,7 +466,7 @@ class RollBonus {
         const activity = this.activity;
         if (!activity?.isSpell || !activity.requiresSpellSlot || !activity.consumption.spellSlot || activity.item.system.linkedActivity) return 0;
         const base = activity.item.system.level;
-        for (let scaling = 0; scaling < this.maxScaling; scaling++) if (RollBonus.#slotsAt(this.actor, base + scaling)) return scaling;
+        for (let scaling = 0; scaling < this.maxScaling; scaling++) if (actorUtils.getAvailableSpellSlots(this.actor, base + scaling)) return scaling;
         return 0;
     }
     async use(workflow, allBonuses) {
@@ -478,11 +486,6 @@ class RollBonus {
     static get rollClass() { throw new Error('A subclass of RollBonus must implement handling for a specific roll type!'); }
     static get #warningIcon() { return 'fa-solid fa-triangle-exclamation cat-warning-icon'; }
     static get #maxSpell() { return Object.keys(CONFIG.DND5E.spellLevels).length - 1; }
-    static #slotsAt(actor, level) {
-        const spells = actor?.system.spells;
-        if (!spells) return 0;
-        return (spells['spell' + level]?.value ?? 0) + (spells.pact?.level === level ? spells.pact.value ?? 0 : 0);
-    }
     static get #resourceTypes() { return ['actions', ...Object.keys(CONFIG.DND5E.activityConsumptionTypes)]; }
     static #lazySetCost(obj, key, cost, available) {
         if (!key) return;
@@ -618,14 +621,14 @@ class RollBonus {
             const base = bonus.activity.item.system.level;
             const level = Math.clamp(base + scaling, 1, RollBonus.#maxSpell);
             const key = `spell${level}`;
-            const available = RollBonus.#slotsAt(actor, level);
+            const available = actorUtils.getAvailableSpellSlots(actor, level);
             costs.spellSlots ??= {};
             RollBonus.#lazySetCost(costs.spellSlots, key, 1, available);
         }
         for (const target of [...consumption.targets, ...(linked?.consumption.targets ?? [])]) {
             const {simplifiedCost} = target._resolveHintCost({scaling});
             if (simplifiedCost <= 0) continue;
-            const resources = RollBonus.GetResource({consumption: target, actor, scaling});
+            const resources = activityUtils.getAvailableResource(target, {actor, scaling});
             costs[target.type] ??= {};
             RollBonus.#lazySetCost(costs[target.type], resources.key, simplifiedCost, resources.available);
         }
@@ -751,55 +754,6 @@ class RollBonus {
             b.validateHints.push({label: _loc('CAT.OptionalBonus.Invalid', {reason: _loc('CAT.OptionalBonus.InvalidResources')})});
             return false;
         });
-    }
-    /**
-     * Fetch the available resources for a given consumption target.
-     * @param {object} options
-     * @param {dnd5e.dataModels.activity.ConsumptionTargetData} options.consumption
-     * @param {foundry.documents.Actor} options.actor
-     * @param {number} options.scaling
-     * @returns {{key: string, available: number}}
-     */
-    static GetResource({consumption, actor, scaling}) {
-        let key, available = 0;
-        switch (consumption.type) {
-            case 'activityUses':
-                key = consumption.activity?.uuid;
-                available = consumption.activity?.uses.value ?? 0;
-                break;
-            case 'attribute':
-                key = consumption.target;
-                available = genericUtils.getProperty(actor.system, consumption.target) ?? 0;
-                break;
-            case 'hitDice':
-                if (['smallest', 'largest'].includes(consumption.target)) {
-                    key = actor.system.attributes?.hd?.[consumption.target + 'Available'];
-                    available = actor.system.attributes?.hd?.value ?? 0;
-                } else {
-                    key = consumption.target;
-                    available = actor.system.attributes?.hd?.bySize?.[key] ?? 0;
-                }
-                break;
-            case 'itemUses': {
-                const item = actor.items.get(consumption.target) ?? consumption.item;
-                available = item?.system.uses?.value ?? 0;
-                if (item) key = item.uuid;
-                break;
-            }
-            case 'material': {
-                const item = actor.items.get(consumption.target);
-                available = item?.system.quantity ?? 0;
-                if (item) key = item.uuid;
-                break;
-            }
-            case 'spellSlots': {
-                const level = Math.clamp(consumption.resolveLevel({config: {scaling}}), 1, this.#maxSpell);
-                key = `spell${level}`;
-                available = this.#slotsAt(actor, level);
-                break;
-            }
-        }
-        return {key, available};
     }
     /**
      * Fetch the available actions for a given actor.

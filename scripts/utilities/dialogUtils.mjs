@@ -6,7 +6,7 @@
 import DialogApp, {dialogQueue} from '../applications/dialog.mjs';
 import {D20Bonus, DamageBonus} from '../lib/_module.mjs';
 import constants from '../lib/constants.mjs';
-import {actorUtils, automationUtils, distanceUtils, genericUtils, queryUtils, tokenUtils, uiUtils} from './_module.mjs';
+import {activityUtils, actorUtils, automationUtils, distanceUtils, genericUtils, queryUtils, tokenUtils, uiUtils} from './_module.mjs';
 
 /**
  * A token's name for display. When names are hidden, tokens with a neutral, hostile or secret disposition get a generic
@@ -766,6 +766,133 @@ async function selectSpellSlots(actor, title, content, {maxAmount, maxAmountMode
     return slots.length ? slots : false;
 }
 /**
+ * Prompt for how far to scale an activity and which of its costs to pay, without spending anything.
+ * @param {dnd5e.dataModels.activity.BaseActivityData} activity
+ * @param {string} title
+ * @param {string} content
+ * @param {object} [options]
+ * @param {string} [options.userId]  User the dialog is shown to.
+ * @returns {Promise<{scaling: number, slot?: string, consume?: {spellSlot: boolean, resources: number[]}}|false|undefined>}  False if cancelled, undefined if there is nothing to choose.
+ * @example
+ * const choice = await dialogUtils.selectScaling(activity, item.name, 'Spend how many charges?');
+ * if (!choice) return;
+ * await workflowUtils.completeActivityUse(activity, targets, {config: {scaling: choice.scaling, consume: choice.consume}});
+ */
+async function selectScaling(activity, title, content, {userId = game.user.id} = {}) {
+    const options = activityUtils.getScalingOptions(activity);
+    const enabled = options.filter(({disabled}) => !disabled);
+    if (enabled.length <= 1) return enabled[0];
+    const isSlot = !!options[0].slot;
+    const getValue = ({level, scaling}) => level ?? scaling + 1;
+    const getOption = value => options.find(option => getValue(option) === Number(value));
+    const withFormula = (label, {scaling}) => {
+        const formula = activityUtils.getScaledFormula(activity, scaling);
+        return formula ? `${label} (${formula})` : label;
+    };
+    const defaults = activityUtils.getDefaultConsumption(activity);
+    const consume = {spellSlot: defaults.spellSlot, resources: [...defaults.resources]};
+    const costs = activity.consumption.targets.map((target, index) => ({target, index})).filter(({target}) => !target.hasZeroCost({scaling: 0}));
+    const getCostHints = (target, {scaling}) => [{label: target.getConsumptionLabels({scaling}, {consumed: true}).hint}];
+    const updateDisabled = (getInputById, tileGroup) => {
+        const updated = activityUtils.getScalingOptions(activity, {consume});
+        options.forEach((option, index) => {
+            option.disabled = isSlot && updated[index].disabled;
+            const tile = tileGroup !== undefined && getInputById(`g${tileGroup}i${index}`);
+            if (tile) tile.disabled = option.disabled;
+        });
+    };
+    const getToggles = ({onchange, hintOption}) => [
+        ...(defaults.spellSlot ? [{label: 'DND5E.SpellCastConsume', name: 'consume.spellSlot', options: {
+            isChecked: true,
+            onchange: context => {
+                consume.spellSlot = context.input.isChecked;
+                return onchange(context);
+            }
+        }}] : []),
+        ...costs.map(({target, index}) => ({
+            label: target.getConsumptionLabels({scaling: 0}, {consumed: true}).label,
+            name: `consume.resources.${index}`,
+            hints: hintOption ? getCostHints(target, hintOption) : undefined,
+            options: {
+                isChecked: defaults.resources.includes(index),
+                onchange: context => {
+                    consume.resources = costs.map(cost => cost.index).filter(i => i === index ? context.input.isChecked : consume.resources.includes(i));
+                    return onchange(context);
+                }
+            }
+        }))
+    ];
+    const getResult = (option, result) => {
+        if (!option || option.disabled) return false;
+        const resources = activity.consumption.targets.keys().filter(index => result.consume?.resources?.[index] ?? defaults.resources.includes(index));
+        return {...option, consume: {spellSlot: result.consume?.spellSlot ?? defaults.spellSlot, resources: [...resources]}};
+    };
+    const {available} = options[0];
+    let resources = '';
+    if (isSlot) {
+        const slots = enabled.map(({slot, level, label}) => slot === 'pact' ? label : level.ordinalString()).join(', ');
+        resources = _loc('CAT.Dialog.Scaling.SlotsAvailable', {slots});
+    } else if (available !== undefined) {
+        const uses = _loc('DND5E.CONSUMPTION.Type.Use.' + new Intl.PluralRules(game.i18n.lang).select(available));
+        resources = _loc('CAT.Dialog.Scaling.UsesAvailable', {available, uses});
+    }
+    const header = _loc(content) + (resources ? `<p class="hint">${resources}</p>` : '');
+    const isConsecutive = options.every((option, index) => getValue(option) === getValue(options[0]) + index);
+    if (options.length === 2 || !isConsecutive) {
+        const buttons = options.map((option, index) => {
+            const label = withFormula(option.label, option);
+            return {label: option.hint ? `${label}: ${option.hint}` : label, name: String(index), options: {image: option.image, disabled: option.disabled}};
+        });
+        const toggles = getToggles({onchange: ({getInputById}) => {
+            updateDisabled(getInputById, 0);
+            return true;
+        }});
+        const result = await runDialog(userId, title, header, [['button', buttons, {displayAsRows: true}], ['checkbox', toggles, {displayAsRows: true}]], undefined, {width: 400});
+        return result?.buttons ? getResult(options[Number(result.buttons)], result) : false;
+    }
+    const tileGroup = options.length < 8 ? 1 : undefined;
+    const toggleGroup = tileGroup ? 2 : 1;
+    const hasCostHints = available === undefined && userId === game.user.id;
+    const getHints = option => {
+        if (option.disabled) return [{label: _loc('CAT.Dialog.Scaling.Unavailable', {level: option.label})}];
+        const cost = available === undefined || !consume.resources.length || parseInt(option.label) === getValue(option) ? '' : option.label;
+        const formula = activityUtils.getScaledFormula(activity, option.scaling)
+            .replace(/\d*d(4|6|8|10|12|20)(?!\d)/g, '<img class="die-icon" src="/icons/svg/d$1-grey.svg">$&');
+        return [{label: cost}, {label: formula}].filter(({label}) => label);
+    };
+    const refresh = ({getInputById}) => {
+        updateDisabled(getInputById, tileGroup);
+        const slider = getInputById('g0i0');
+        const option = getOption(slider.value);
+        slider.hints = getHints(option);
+        slider.blockConfirm = option.disabled;
+        if (hasCostHints) costs.forEach(({target}, index) => getInputById(`g${toggleGroup}i${index + Number(defaults.spellSlot)}`).hints = getCostHints(target, option));
+        return true;
+    };
+    const inputs = [['slider', [{
+        label: isSlot ? 'CAT.Dialog.Scaling.SpellSlot' : 'DND5E.ScalingValue',
+        name: 'scaling',
+        value: getValue(enabled[0]),
+        hints: userId === game.user.id ? getHints(enabled[0]) : [],
+        options: {
+            min: getValue(options[0]),
+            max: getValue(options.at(-1)),
+            step: 1,
+            onchange: refresh
+        }
+    }]]];
+    if (tileGroup) {
+        inputs.push(['button', options.map(option => ({
+            label: withFormula(isSlot ? option.level.ordinalString() : String(getValue(option)), option),
+            name: String(getValue(option)),
+            options: {tooltip: option.hint, disabled: option.disabled}
+        }))]);
+    }
+    inputs.push(['checkbox', getToggles({onchange: refresh, hintOption: hasCostHints ? enabled[0] : undefined}), {displayAsRows: true}]);
+    const result = await runDialog(userId, title, header, inputs, 'okCancel', {width: 400});
+    return result?.buttons ? getResult(getOption(result.buttons === true ? result.scaling : result.buttons), result) : false;
+}
+/**
  * Prompt for one damage type with a button per type and the system's icons. More than four types are grouped under
  * headings. With `remember` and `rememberKey`, a Remember checkbox stores the choice on this client, and later calls
  * with the same key and types return it without a prompt until {@link clearRemembered} runs.
@@ -1164,6 +1291,7 @@ export default {
     selectDocumentDialog,
     buildBonusInputs,
     selectSpellSlots,
+    selectScaling,
     getSpellSlotOptions,
     getTokenName,
     selectLanguage,
