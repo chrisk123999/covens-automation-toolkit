@@ -2,7 +2,7 @@
  * Activity reads and data copies: save DCs, cast data, conditions, damage, ranges, durations and consumption.
  * @module
  */
-import {actorUtils, dialogUtils, distanceUtils, documentUtils, effectUtils, genericUtils, itemUtils, rollUtils} from './_module.mjs';
+import {actorUtils, distanceUtils, documentUtils, effectUtils, genericUtils, itemUtils, rollUtils} from './_module.mjs';
 /** @import {EffectDurationData} from '@client/documents/_types.mjs' */
 
 /**
@@ -212,7 +212,7 @@ function syntheticActivity(activityData, item) {
  * @param {Activity} activity  Activity to read from.
  * @returns {EffectDurationData}
  * @example
- * const effectData = documentUtils.getEffectData(item, effectId, {duration: activityUtils.getEffectDuration(workflow.activity)});
+ * const effectData = documentUtils.getEffectData(item, {id: effectId, duration: activityUtils.getEffectDuration(workflow.activity)});
  */
 function getEffectDuration(activity) {
     return activity.duration.getEffectData();

@@ -58,26 +58,22 @@ async function createEffects(document, effectDatas, {forceGM = false, macros, ef
     return effects;
 }
 /**
- * Copy one of an item's effects onto an actor with {@link documentUtils.getEffectData}. Config values are stored on the
- * effect so they survive the item being consumed.
+ * Copy one of an item's effects onto an actor.
+ * @deprecated Use {@link documentUtils.getEffectData} with {@link createEffects} instead.
+ * @since 1.0.2
+ * @until 1.1.0
  * @param {Actor} actor                          Actor the effect is created on.
  * @param {Item} item                            Item that owns the effect.
  * @param {string} effectId                      Id of the effect on the item.
  * @param {object} [options]                     Additional options.
- * @param {object} [options.config]              Config values, read back with
- *                                               {@link automationUtils.getOriginConfigValue}.
+ * @param {object} [options.config]              Config values stored on the effect.
  * @param {object} [options.changeValues]        New values for the effect's changes, keyed by change key.
- * @returns {Promise<ActiveEffect[]|undefined>}  The created effects, from {@link createEffects}. Undefined when the
- *                                               item has no effect with that id.
- * @example
- * await effectUtils.createItemEffect(actor, item, effectId, {changeValues: {'system.attributes.ac.bonus': '+2'}});
+ * @returns {Promise<ActiveEffect[]|undefined>}  The created effects. Undefined when the item has no effect with that id.
  */
-async function createItemEffect(actor, item, effectId, {config, changeValues = {}} = {}) {
-    const effectData = documentUtils.getEffectData(item, effectId);
-    if (!effectData) return;
-    effectData.system.changes = effectData.system.changes.map(change => change.key in changeValues ? {...change, value: changeValues[change.key]} : change);
-    if (config) genericUtils.setProperty(effectData, 'flags.cat.config', config);
-    return await createEffects(actor, [effectData]);
+async function createItemEffect(actor, item, effectId, {config, changeValues} = {}) {
+    foundry.utils.logCompatibilityWarning('`effectUtils.createItemEffect` has been deprecated. Please use `documentUtils.getEffectData` with `effectUtils.createEffects` instead.', {since: 'CAT 1.0.2', until: 'CAT 1.1.0', once: true});
+    const effectData = documentUtils.getEffectData(item, {id: effectId, changeValues, copyConfigs: config});
+    if (effectData) return await createEffects(actor, [effectData]);
 }
 /**
  * The status condition keys this effect applies, in lowercase. Collects `macro.CE`, `macro.StatusEffect` and

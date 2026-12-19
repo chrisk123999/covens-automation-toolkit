@@ -3006,12 +3006,13 @@ cat-multi-combobox {
     }
 }
 
-.cat-hidden-activity {
-    .activity-name {
-        .title {
-            font-style: italic;
-        }
+[data-cat-concealed],
+.items-section:has(.item[data-cat-concealed]):not(:has(.item:not([data-cat-concealed], [hidden]))) {
+    display: none !important;
+}
 
+.cat-hidden-row {
+    .activity-name, .effect-name {
         .item-image {
             display: none;
         }
@@ -3022,18 +3023,14 @@ cat-multi-combobox {
             display: none;
         }
 
-        .cat-hidden-activity-icon {
+        .cat-hidden-row-icon {
             opacity: 1 !important;
             position: static !important;
             color: var(--cat-status-blue) !important;
         }
     }
 
-    .tidy-table-cell.primary .item-name {
-        font-style: italic;
-    }
-
-    .cat-hidden-activity-icon {
+    .cat-hidden-row-icon {
         --cat-icon-size: 24px;
 
         display: flex;

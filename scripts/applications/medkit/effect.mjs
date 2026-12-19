@@ -40,9 +40,11 @@ export default class EffectMedkit extends MedkitApp {
         const context = await super._prepareContext(options);
         const flags = this._getFlags();
         context.fields = {
+            hidden: new fields.BooleanField({label: _loc('CAT.MEDKIT.Effect.Hidden.Label')}),
             noAnimation: new fields.BooleanField({label: _loc('CAT.MEDKIT.Effect.NoAnimation.Label')}),
             grappleDrag: new fields.BooleanField({label: _loc('CAT.MEDKIT.Effect.GrappleDrag.Label')})
         };
+        context.hidden = flags.hidden ?? false;
         context.noAnimation = flags.noAnimation ?? false;
         context.isGrappleSource = flags.identifier === 'grappleSource';
         context.grappleDrag = flags.grapple?.drag ?? true;

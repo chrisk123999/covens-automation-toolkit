@@ -11,7 +11,7 @@ function getModifier(workflow) {
     return getAbility(workflow)?.mod ?? 0;
 }
 function effectData(workflow, key, changes, {expiry, specialDuration} = {}) {
-    return documentUtils.getBaseEffectData(workflow.item, {name: itemUtils.getMasteryLabel(key), img: workflow.item.img, origin: workflow.item.uuid, identifier: 'mastery' + key.capitalize(), changes, duration: {value: null, units: 'seconds', expiry}, specialDuration});
+    return documentUtils.getEffectData(workflow.item, {name: itemUtils.getMasteryLabel(key), identifier: 'mastery' + key.capitalize(), changes, duration: {value: null, units: 'seconds', expiry}, specialDuration});
 }
 async function cleave({workflow, hit: targets}) {
     if (!targets.length || workflow.activity?.attack?.type?.value !== 'melee' || workflowUtils.getWorkflowProperty(workflow, 'masteryCleave')) return;
