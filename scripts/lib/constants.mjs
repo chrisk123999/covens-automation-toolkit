@@ -472,6 +472,7 @@ const miscHookNames = {
     vaeCreateEffectButtons: 'visual-active-effects.createEffectButtons',
     tidyReady: 'tidy5e-sheet.ready',
     tidyGetActivitiesForPlay: 'tidy5e-sheet.getActivitiesForPlay',
+    tidyPrepareSheetContext: 'tidy5e-sheet.prepareSheetContext',
     renderTidy5eItemSheetQuadrone: 'renderTidy5eItemSheetQuadrone',
     renderTidy5eCharacterSheetQuadrone: 'renderTidy5eCharacterSheetQuadrone',
     renderTidy5eNpcSheetQuadrone: 'renderTidy5eNpcSheetQuadrone',

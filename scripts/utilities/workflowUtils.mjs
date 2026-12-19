@@ -380,10 +380,8 @@ async function specialItemUse(item, targets, sourceFeature, {activity, consumeRe
         priority: 20
     }));
     changes.push({key: 'system.activation.type', type: 'override', value: 'special', priority: 20});
-    const effectData = documentUtils.getBaseEffectData(sourceFeature, {
-        name: sourceFeature.name,
+    const effectData = documentUtils.getEffectData(sourceFeature, {
         img: constants.tempConditionIcon,
-        origin: sourceFeature.uuid,
         changes,
         duration: {value: 1, units: 'seconds'}
     });

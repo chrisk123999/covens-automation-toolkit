@@ -707,7 +707,7 @@
                 },
                 "Hidden": {
                     "Label": "Hidden Activity",
-                    "Hint": "Hide this activity from the activity-use selection dialog.",
+                    "Hint": "Hide this activity from players on sheets and from the activity-use selection dialog.",
                     "Badge": "This activity is managed by an automation. Avoid editing directly unless you know what you're doing."
                 },
                 "PlacedRegion": {
@@ -775,6 +775,11 @@
                 }
             },
             "Effect": {
+                "Hidden": {
+                    "Label": "Hidden Effect",
+                    "Hint": "Hide this effect on the item sheet from players.",
+                    "Badge": "This effect is managed by an automation. Avoid editing directly unless you know what you're doing."
+                },
                 "Conditions": {
                     "Label": "Conditions",
                     "Hint": "Conditions this effect gives the actor while it is active."
@@ -1211,8 +1216,8 @@
                 "Hint": "Summons that share their owner's initiative are grouped with the owner in the combat tracker."
             },
             "HideActivitiesOnActorSheet": {
-                "Name": "Hide Hidden Activities on Actor Sheets",
-                "Hint": "When enabled, activities marked as hidden in the CatKit are removed from actor sheets. Item sheets always show them."
+                "Name": "Hide Hidden Activities from the GM on Actor Sheets",
+                "Hint": "Removes activities marked as hidden in the CatKit from the GM's view of actor sheets."
             },
             "DiceSoNice": {
                 "Name": "Dice So Nice",

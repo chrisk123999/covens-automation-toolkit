@@ -1,3 +1,13 @@
+# 1.0.2 Release:
+## Update Notes:
+- New Hidden Effect option in the CatKit for effects.
+- Hidden activities are now always hidden from players on item and actor sheets. The Hide Hidden Activities setting only affects what the GM sees on actor sheets.
+## Bug Fixes:
+- Items without an identifier are still found while an effect renames them.
+## API Update Notes:
+- `documentUtils.getEffectData` now takes an options object, and can find an effect by `identifier` or build one from scratch.
+- Deprecated `documentUtils.getBaseEffectData`, `effectUtils.createItemEffect` and `getEffectData(document, id, options)`, removing in 1.1.0.
+
 # 1.0.1 Release:
 ## Update Notes:
 - Aura triggers can fire once per combat for each creature, and roll for every source of the aura, not only the nearest.
