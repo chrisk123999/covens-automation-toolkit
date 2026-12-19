@@ -3,7 +3,7 @@ const SUPPORT_LINKS = {
     patreon: {icon: 'fa-brands fa-patreon', label: 'CAT.Credits.Patreon'}
 };
 function creditedModules() {
-    return game.modules.filter(module => module.active && module.authors.size && (module.id === 'cat' || [...module.relationships.requires].some(relationship => relationship.id === 'cat')));
+    return game.modules.filter(module => module.active && [...module.authors].some(author => Object.keys(SUPPORT_LINKS).some(key => author.flags?.cat?.[key])));
 }
 async function renderCredits(module) {
     if (!module?.authors.size) return '';

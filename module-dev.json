@@ -2,7 +2,7 @@
     "id":"cat",
     "title":"Coven's Automation Toolkit",
     "description":"A toolkit for high-automation Midi-Qol D&D games.",
-    "version":"0.01",
+    "version":"9.9.9",
     "socket":true,
     "compatibility":{
         "minimum":"14.371",

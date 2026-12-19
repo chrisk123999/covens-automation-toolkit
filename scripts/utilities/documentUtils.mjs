@@ -63,6 +63,7 @@ function getIdentifier(document, {documentType = document.documentName} = {}) {
  * documentUtils.getMonsterIdentifier(item); // 'goblin' for a Goblin's Scimitar
  */
 function getMonsterIdentifier(document) {
+    if (document.inCompendium) return document.flags.cat?.automation?.monsterIdentifier;
     if (!document.actor || document.type === 'spell') return;
     return document.actor.type === 'npc' ? getIdentifier(document.actor) : '';
 }

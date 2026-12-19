@@ -2,7 +2,7 @@
  * Activity reads and data copies: save DCs, cast data, conditions, damage, ranges, durations and consumption.
  * @module
  */
-import {distanceUtils, documentUtils, effectUtils, itemUtils} from './_module.mjs';
+import {actorUtils, dialogUtils, distanceUtils, documentUtils, effectUtils, genericUtils, itemUtils, rollUtils} from './_module.mjs';
 /** @import {EffectDurationData} from '@client/documents/_types.mjs' */
 
 /**
@@ -278,6 +278,22 @@ function getDependencies(activity) {
 }
 
 /**
+ * The identifiers of the items whose uses this activity consumes.
+ * @param {Activity} activity  Activity to read from.
+ * @returns {string[]}         Items that cannot be found give `undefined`.
+ * @example
+ * if (activityUtils.getConsumedIdentifiers(activity).includes('channel-divinity')) return;
+ */
+function getConsumedIdentifiers(activity) {
+    return (activity.consumption?.targets ?? []).filter(target => target.type === 'itemUses').map(target => {
+        if (!target.target) return documentUtils.getIdentifier(activity.item);
+        if (target.target.includes(':')) return target.target.split(':')[1];
+        const item = activity.actor?.items.get(target.target);
+        return item && documentUtils.getIdentifier(item);
+    });
+}
+
+/**
  * The uses this activity restores through consumption targets with a negative cost. Only item uses and spell slots are
  * returned.
  * @param {Activity} activity                             Activity to read from.
@@ -336,7 +352,7 @@ function getDefaultDamageRolls(activity, {attackMode, scaling = 0, simplify = tr
     const data = activity.getDamageConfig({attackMode, scaling}).rolls;
     if (!simplify) return data.map(d => CONFIG.Dice.DamageRoll.fromConfig(d, {}));
     const rolls = dnd5e.dice.aggregateDamageRolls(data.map(d => {
-        const formula = dnd5e.dice.simplifyRollFormula(d.parts.join(' + '));
+        const formula = dnd5e.dice.simplifyRollFormula(Roll.replaceFormulaData(d.parts.join(' + '), d.data));
         return new CONFIG.Dice.DamageRoll(formula, d.data, d.options);
     }), {respectProperties: true});
     rolls.forEach(r => {
@@ -346,6 +362,19 @@ function getDefaultDamageRolls(activity, {attackMode, scaling = 0, simplify = tr
         r.resetFormula();
     });
     return rolls;
+}
+
+/**
+ * The damage or healing formula at a scaling step.
+ * @param {dnd5e.dataModels.activity.BaseActivityData} activity
+ * @param {number} scaling  Steps above the unscaled use.
+ * @returns {string}
+ * @example
+ * const formula = activityUtils.getScaledFormula(activity, 2);
+ */
+function getScaledFormula(activity, scaling) {
+    const item = activity.item.clone({'flags.dnd5e.scaling': scaling}, {keepId: true});
+    return getDefaultDamageRolls(item.system.activities.get(activity.id), {scaling}).map(roll => roll.formula).join(' + ');
 }
 
 /**
@@ -372,6 +401,127 @@ async function correctSpellLink(activity, spell) {
 function checkCosts(activity, scaling) {
     return !activity.consumption.targets.some(c => c.getConsumptionLabels({scaling}, {consume: true}).warn);
 }
+/**
+ * How much of a consumption target's resource an actor has left.
+ * @param {dnd5e.dataModels.activity.ConsumptionTargetData} consumption
+ * @param {object} options
+ * @param {Actor5e} options.actor
+ * @param {number} [options.scaling]  Scaling steps, for the spell slot level.
+ * @returns {{key: string|undefined, available: number}}
+ * @example
+ * const {available} = activityUtils.getAvailableResource(activity.consumption.targets[0], {actor});
+ */
+function getAvailableResource(consumption, {actor, scaling = 0}) {
+    switch (consumption.type) {
+        case 'activityUses':
+            return {key: consumption.activity?.uuid, available: consumption.activity?.uses.value ?? 0};
+        case 'attribute':
+            return {key: consumption.target, available: genericUtils.getProperty(actor.system, consumption.target) ?? 0};
+        case 'hitDice': {
+            const hd = actor.system.attributes?.hd;
+            if (['smallest', 'largest'].includes(consumption.target)) return {key: hd?.[consumption.target + 'Available'], available: hd?.value ?? 0};
+            return {key: consumption.target, available: hd?.bySize?.[consumption.target] ?? 0};
+        }
+        case 'itemUses': {
+            const item = actor.items.get(consumption.target) ?? consumption.item;
+            return {key: item?.uuid, available: item?.system.uses?.value ?? 0};
+        }
+        case 'material': {
+            const item = actor.items.get(consumption.target);
+            return {key: item?.uuid, available: item?.system.quantity ?? 0};
+        }
+        case 'spellSlots': {
+            const level = Math.clamp(consumption.resolveLevel({config: {scaling}}), 1, Object.keys(CONFIG.DND5E.spellLevels).length - 1);
+            return {key: `spell${level}`, available: actorUtils.getAvailableSpellSlots(actor, level)};
+        }
+    }
+    return {key: undefined, available: 0};
+}
+/**
+ * The highest scaling value an actor can pay for, or Infinity when nothing limits it.
+ * @param {dnd5e.dataModels.activity.BaseActivityData} activity
+ * @param {object} [options]
+ * @param {Actor5e} [options.actor]  Defaults to the activity's actor.
+ * @returns {number}
+ * @example
+ * const max = activityUtils.getMaxScaling(activity);
+ */
+function getMaxScaling(activity, {actor = activity.actor} = {}) {
+    if (!activity.canScale) return 0;
+    let value = Infinity;
+    if (activity.consumption.scaling.max) {
+        const max = rollUtils.rollDiceSync(activity.consumption.scaling.max, {document: activity})?.total;
+        if (max !== undefined) value = max;
+    }
+    if (activity.isSpell) {
+        const highest = Object.values(actor.system.spells).reduce((max, spell) => spell.max && spell.value ? Math.max(spell.level, max) : max, -1);
+        value = activity.item.system.linkedActivity ? 0 : Math.min(value, Math.max(highest - activity.item.system.level + 1, 0));
+    }
+    for (const target of activity.consumption.targets) {
+        if (target.combatOnly && !actor.inCombat) continue;
+        const baseCost = target._resolveHintCost({scaling: 0}).simplifiedCost;
+        const stepCost = target._resolveHintCost({scaling: 1}).simplifiedCost - baseCost;
+        if (stepCost <= 0) continue;
+        const {available} = getAvailableResource(target, {actor});
+        const limit = Math.max(0, Math.floor((available - baseCost) / stepCost));
+        if (limit === 0) return 0;
+        value = Math.min(value, limit + 1);
+    }
+    return value;
+}
+/**
+ * The resources an activity spends by default.
+ * @param {dnd5e.dataModels.activity.BaseActivityData} activity
+ * @returns {{spellSlot: boolean, resources: number[]}}  Whether a spell slot is spent, and the indexes of the consumption targets.
+ * @example
+ * const {resources} = activityUtils.getDefaultConsumption(activity);
+ */
+function getDefaultConsumption(activity) {
+    const resources = [...activity.consumption.targets.entries()].filter(([, target]) => !target.combatOnly || activity.actor.inCombat).map(([index]) => index);
+    return {spellSlot: activity.requiresSpellSlot && activity.consumption.spellSlot, resources};
+}
+/**
+ * The scaling choices for an activity.
+ * @param {dnd5e.dataModels.activity.BaseActivityData} activity
+ * @param {object} [options]
+ * @param {{spellSlot: boolean, resources: number[]}} [options.consume]  Resources being spent. Others don't limit a spell's choices.
+ * @returns {{scaling: number, label: string, hint: string, slot?: string, level?: number, image?: string, disabled?: boolean, available?: number}[]}
+ * @example
+ * const affordable = activityUtils.getScalingOptions(activity).filter(option => !option.disabled);
+ */
+function getScalingOptions(activity, {consume = getDefaultConsumption(activity)} = {}) {
+    const {level: baseLevel, linkedActivity} = activity.item.system;
+    if (!activity.canScale || linkedActivity) return [];
+    const targets = consume.resources.map(index => activity.consumption.targets[index]);
+    const canPay = scaling => !targets.some(target => target.getConsumptionLabels({scaling}, {consumed: true}).warn);
+    const getHint = scaling => targets.map(target => target.getConsumptionLabels({scaling}, {consumed: true}).hint).filter(Boolean).join(' ').replace(/<[^>]+>/g, '');
+    if (activity.requiresSpellSlot) {
+        return Object.entries(activity.actor.system.spells ?? {})
+            .filter(([, {level, max}]) => max > 0 && level >= baseLevel)
+            .sort(([, a], [, b]) => a.level - b.level)
+            .map(([slot, {level, value, label}]) => {
+                const scaling = level - baseLevel;
+                return {
+                    scaling,
+                    slot,
+                    level,
+                    disabled: (consume.spellSlot && value < 1) || !canPay(scaling),
+                    label: slot === 'pact' ? `${label} (${level.ordinalString()})` : label,
+                    hint: getHint(scaling),
+                    image: `systems/dnd5e/icons/spell-tiers/spell${level}.webp`
+                };
+            });
+    }
+    const maxScaling = getMaxScaling(activity) || 1;
+    if (maxScaling === Infinity) return [];
+    const spendsUses = targets.length === 1 && ['itemUses', 'activityUses'].includes(targets[0].type);
+    const available = spendsUses ? getAvailableResource(targets[0], {actor: activity.actor}).available : undefined;
+    return Array.from({length: maxScaling}, (_, scaling) => {
+        if (!spendsUses) return {scaling, label: String(scaling + 1), hint: getHint(scaling)};
+        const {cost, pluralRule} = targets[0]._resolveHintCost({scaling});
+        return {scaling, available, label: `${cost} ${_loc('DND5E.CONSUMPTION.Type.Use.' + pluralRule)}`, hint: ''};
+    }).filter(({scaling}) => canPay(scaling));
+}
 export default {
     getSaveDC,
     getSavedCastData,
@@ -386,10 +536,16 @@ export default {
     getRange,
     getTemplateSize,
     getDependencies,
+    getConsumedIdentifiers,
     getRecoveryPools,
     hasDefaultIcon,
     hasDefaultName,
     getDefaultDamageRolls,
     correctSpellLink,
-    checkCosts
+    checkCosts,
+    getAvailableResource,
+    getMaxScaling,
+    getDefaultConsumption,
+    getScalingOptions,
+    getScaledFormula
 };

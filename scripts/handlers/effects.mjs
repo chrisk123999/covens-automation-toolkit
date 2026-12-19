@@ -66,11 +66,12 @@ async function playAnimation(effect, phase) {
     await macros[phase]?.(effect, token, config, animationSource(effect));
 }
 const damagedBy = (relation) => ({workflow, target, ditem}) => ditem?.totalDamage > 0 && (!relation || (workflow.token.document.disposition === target.disposition) === (relation === 'ally'));
-const attackedBy = (source, outcome) => async ({workflow, target, origin}) => {
+const attackedBy = (source, outcome) => async ({workflow, target, effect, origin}) => {
     if (!workflow.activity || !workflowUtils.isAttackType(workflow, 'attack')) return false;
     if (outcome && workflow.hitTargets.has(target) !== (outcome === 'hit')) return false;
     const actor = (await origin())?.item?.actor;
-    return !!actor && (workflow.actor.id === actor.id) === source;
+    const bySource = actor ? workflow.actor.id === actor.id : !!effect.origin?.startsWith(workflow.actor.uuid + '.');
+    return bySource === source;
 };
 const missedAttackTypes = {mwak: 'meleeWeaponAttack', rwak: 'rangedWeaponAttack', msak: 'meleeSpellAttack', rsak: 'rangedSpellAttack'};
 const missedAttack = ({workflow, suffix}) => workflowUtils.isAttackType(workflow, missedAttackTypes[suffix] ?? 'attack') && workflow.targets.some(target => !workflow.hitTargets.has(target));

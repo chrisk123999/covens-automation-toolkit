@@ -321,8 +321,8 @@ function hasStatusFromActor(actor, statusIds, sourceActor) {
 }
 
 /**
- * Find the item on an actor with the given identifier, or every match with `multiple`. An unknown `type` searches every
- * item.
+ * Find the item on an actor with the given identifier, or every match with `multiple`. Items carrying an alias of the
+ * automation registered under that identifier also match.
  * @param {Actor5e} actor               Actor to search.
  * @param {string} identifier           Identifier to match.
  * @param {object} [options]            Additional options.
@@ -333,14 +333,11 @@ function hasStatusFromActor(actor, statusIds, sourceActor) {
  * const rage = actorUtils.getItemByIdentifier(actor, 'rage', {type: 'feat'});
  */
 function getItemByIdentifier(actor, identifier, {multiple = false, type} = {}) {
-    const predicate = item => documentUtils.getIdentifier(item) === identifier;
-    let collection = actor.items;
-    if (type && actor.itemTypes[type]) collection = actor.itemTypes[type];
-    return multiple ? collection.filter(predicate) : collection.find(predicate);
+    return getItemByIdentifiers(actor, [identifier], {multiple, type});
 }
 /**
- * Find the item on an actor matching any of several identifiers, or every match with `multiple`. An unknown `type`
- * searches every item.
+ * Find the item on an actor matching any of several identifiers, or every match with `multiple`. Exact matches come
+ * before items carrying an alias of a matching automation.
  * @param {Actor5e} actor               Actor to search.
  * @param {string[]} identifiers        Identifiers to match.
  * @param {object} [options]            Additional options.
@@ -351,10 +348,13 @@ function getItemByIdentifier(actor, identifier, {multiple = false, type} = {}) {
  * const channelDivinity = actorUtils.getItemByIdentifiers(actor, ['channel-divinity', 'channel-divinity-paladin']);
  */
 function getItemByIdentifiers(actor, identifiers, {multiple = false, type} = {}) {
-    const predicate = item => identifiers.includes(documentUtils.getIdentifier(item));
-    let collection = actor.items;
-    if (type && actor.itemTypes[type]) collection = actor.itemTypes[type];
-    return multiple ? collection.filter(predicate) : collection.find(predicate);
+    const collection = (type && actor.itemTypes[type]) || actor.items;
+    const exact = item => identifiers.includes(documentUtils.getIdentifier(item));
+    const aliases = new Set(identifiers.flatMap(identifier => [...constants.automations.getAliases(identifier)]));
+    if (!aliases.size) return multiple ? collection.filter(exact) : collection.find(exact);
+    const alias = item => aliases.has(documentUtils.getIdentifier(item));
+    if (multiple) return [...collection.filter(exact), ...collection.filter(item => !exact(item) && alias(item))];
+    return collection.find(exact) ?? collection.find(alias);
 }
 
 /**
@@ -403,6 +403,19 @@ function getEquivalentSpellSlotName(actor, level, {canCast = false} = {}) {
     }
 }
 
+/**
+ * How many slots of a level an actor has left, pact slots included.
+ * @param {Actor5e} actor
+ * @param {number} level
+ * @returns {number}
+ * @example
+ * if (!actorUtils.getAvailableSpellSlots(actor, 3)) return;
+ */
+function getAvailableSpellSlots(actor, level) {
+    const spells = actor?.system.spells;
+    if (!spells) return 0;
+    return Object.values(spells).reduce((total, slot) => slot.max && slot.level === level ? total + slot.value : total, 0);
+}
 /**
  * Find the `system.spells` key for a slot level, including pact slots. A value that is already a key, such as `pact`,
  * is returned as is.
@@ -829,6 +842,7 @@ export default {
     getItemByIdentifier,
     getItemByIdentifiers,
     getEquivalentSpellSlotName,
+    getAvailableSpellSlots,
     getSpellSlotKey,
     spendSpellSlots,
     recoverSpellSlots,

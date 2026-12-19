@@ -98,6 +98,7 @@ export default class DialogApp extends CatApp {
         const selective = this.#context.inputs.filter(input => input.requireSelection);
         const blockConfirm = (selective.length > 0 && !selective.some(input => input.currentNum > 0))
             || this.#context.inputs.some(input => input.requireTotal && input.currentSpent < input.totalMax)
+            || this.#context.inputs.some(input => input.options?.some(option => option.blockConfirm))
             || this.#context.inputs.some(input => Number.isFinite(input.totalMax) && input.currentSpent > input.totalMax);
         return this.#context.buttons.map(button => ({...button, action: 'confirm', disabled: blockConfirm && button.name === 'true'}));
     }
@@ -520,6 +521,7 @@ export default class DialogApp extends CatApp {
             isButton: true,
             displayAsRows: opts?.displayAsRows ?? false,
             options: fields.map((f, i) => ({
+                disabled: f.options?.disabled,
                 label: f.label,
                 name: f.name,
                 image: f.options?.image,

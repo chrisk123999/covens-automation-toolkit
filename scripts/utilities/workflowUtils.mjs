@@ -53,6 +53,20 @@ function isAttackType(workflow, type = 'attack') {
     return constants[field].includes(getActionType(workflow));
 }
 /**
+ * Whether the workflow is an opportunity attack, an attack made outside the attacker's turn in combat.
+ * @param {MidiQOL.Workflow} workflow  Workflow in progress.
+ * @returns {boolean}
+ * @example
+ * if (!workflowUtils.isOpportunityAttack(workflow)) return;
+ */
+function isOpportunityAttack(workflow) {
+    if (!isAttackType(workflow, 'attack')) return false;
+    if (workflow.workflowOptions?.['gambits-premades']?.opportunityAttack) return true;
+    if (workflow.AoO) return true;
+    if (workflow.workflowOptions?.notReaction || !workflow.actor?.inCombat || workflow.activity?.activation?.type === 'special') return false;
+    return game.combat?.combatant?.actor?.uuid !== workflow.actor.uuid;
+}
+/**
  * Use an activity through `MidiQOL.completeActivityUse` without the usage dialog. The roll runs as `userId`, or as the
  * actor's first active player owner with the GM as fallback. Unless `consumeResources` is given, every consumption
  * target is spent except combat-only ones outside combat; cast activities skip this default.
@@ -1171,12 +1185,10 @@ function getScaledDuration(workflow) {
     return Math.min(seconds * workflow.item.system.duration.value, 86400);
 }
 /**
- * Use the item or activity a roll bonus is configured to roll. `config.rollItem` uses the whole item through
- * {@link completeItemUse}. Otherwise `config.rollActivity` names an activity id on the item, used through
- * {@link completeActivityUse} with `config.consume` as `consumeResources`.
+ * Use the item or activity a roll bonus is configured to roll, at the bonus's scaling.
  * @param {RollBonus} bonus                        Bonus carrying the source document or activity.
- * @param {object} config                          Generic macro config, supplying `rollItem`, `rollActivity` and
- *                                                 `consume`.
+ * @param {object} config                          Generic macro config, supplying `rollItem`, `rollActivity`,
+ *                                                 `useActivityCosts` and `consume`.
  * @param {Token5e[]} [targets]                    Targets the use is rolled against.
  * @returns {Promise<MidiQOL.Workflow|undefined>}  The workflow, or undefined when nothing was rolled.
  * @example
@@ -1185,10 +1197,15 @@ function getScaledDuration(workflow) {
 async function rollConfiguredSource(bonus, config, targets = []) {
     const item = bonus.document.documentName === 'Item' ? bonus.document : bonus.activity?.item;
     if (!item) return;
-    if (config.rollItem) return await completeItemUse(item, targets);
-    if (!config.rollActivity) return;
-    const activity = item.system.activities.get(config.rollActivity);
-    if (activity) return await completeActivityUse(activity, targets, {consumeResources: config.consume});
+    const scaling = bonus.scalingIncrease || undefined;
+    const slotLevel = bonus.activity?.requiresSpellSlot ? bonus.activity.item.system.level + bonus.scalingIncrease : undefined;
+    const atLevel = slotLevel && Object.entries(bonus.activity.actor.system.spells).find(([, slot]) => slot.level === slotLevel && slot.max && slot.value)?.[0];
+    if (config.rollItem) return await completeItemUse(item, targets, {config: {scaling}, atLevel});
+    const paysCosts = config.useActivityCosts && bonus.document.documentName !== 'ActiveEffect';
+    const activity = config.rollActivity ? item.system.activities.get(config.rollActivity) : paysCosts ? bonus.activity : undefined;
+    if (!activity) return;
+    const scaled = activity.uuid === bonus.activity?.uuid ? {config: {scaling}, atLevel} : {};
+    return await completeActivityUse(activity, targets, {consumeResources: config.consume, ...scaled});
 }
 /**
  * Modify the damage item for a target by granting absorption, resistance, vulnerability, or immunity to the specified damage types.
@@ -1218,6 +1235,7 @@ function damageMultiplier(ditem, damageTypes = []) {
 export default {
     getActionType,
     isAttackType,
+    isOpportunityAttack,
     completeActivityUse,
     syntheticActivityRoll,
     syntheticActivityDataRoll,

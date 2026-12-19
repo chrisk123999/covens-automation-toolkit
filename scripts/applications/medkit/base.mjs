@@ -593,6 +593,12 @@ export default class MedkitApp extends CatApp {
         return constants.macros?.getAllMacros?.({genericOnly: true, documentType: this.constructor.DOCUMENT_TYPE}) ?? [];
     }
 
+    #hasDependentOptions(name) {
+        const [, source, identifier] = name.match(/^flags\.cat\.genericConfig\.([^.]+)\.([^.]+)\./) ?? [];
+        const macro = source && this._getGenericMacros().find(m => m.source === source && m.identifier === identifier);
+        return Object.values(macro?.genericConfig ?? {}).some(option => option.showIf);
+    }
+
     #genericDescriptors(macro, source, identifier) {
         const raw = macro?.genericConfig;
         if (!raw) return [];
@@ -1731,7 +1737,7 @@ export default class MedkitApp extends CatApp {
         } else if (name.startsWith('flags.cat.')) {
             if (name.endsWith('aliases')) value = value.split(',').map(v => v.trim());
             foundry.utils.setProperty(this.#flags, name.slice('flags.cat.'.length), value);
-            if (singleCombobox || inMultiCombobox || name.endsWith('.manual')) { this.render(); return; }
+            if (singleCombobox || inMultiCombobox || this.#hasDependentOptions(name) || name.endsWith('.manual')) { this.render(); return; }
             return;
         } else {
             return;

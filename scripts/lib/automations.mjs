@@ -2,6 +2,7 @@
 import {Logging} from '../lib/_module.mjs';
 import {documentUtils, genericUtils, itemUtils} from '../utilities/_module.mjs';
 const fields = foundry.data.fields;
+const defaultIdentifier = /^(new-)?(background|class|consumable|container|equipment|facility|feature|item|loot|renown|species|spell|subclass|tool|weapon)(-\d+)?$/;
 
 /**
  * @typedef {Object} AutomationData
@@ -148,6 +149,26 @@ export class RegisteredAutomations {
     sources = new Set();
 
     /**
+     * @type {Map<string, Set<string>>|undefined}
+     */
+    #aliases;
+
+    /**
+     * The aliases of every automation registered under an identifier.
+     * @param {string} identifier
+     * @returns {Set<string>}
+     */
+    getAliases(identifier) {
+        this.#aliases ??= [...this.automations.values()].reduce((map, automation) => {
+            if (!automation.aliases?.length) return map;
+            if (!map.has(automation.identifier)) map.set(automation.identifier, new Set());
+            automation.aliases.forEach(alias => map.get(automation.identifier).add(alias));
+            return map;
+        }, new Map());
+        return this.#aliases.get(identifier) ?? new Set();
+    }
+
+    /**
      * @type {Object}
      */
     sourceNames = {};
@@ -194,6 +215,7 @@ export class RegisteredAutomations {
      * @returns {Automation[]|Automation|undefined}
      */
     getAutomationByIdentifier(identifier, {rules = 'all', source = 'all', multiple = false, monsterIdentifier, type, featType, sourceType, excludeSources = []} = {}) {
+        if (defaultIdentifier.test(identifier)) return multiple ? [] : undefined;
         const predicate = automation => {
             if (automation.identifier !== identifier && !automation.aliases?.includes(identifier)) return false;
             if (rules !== 'all' && automation.rules !== 'all' && automation.rules !== rules) return false;
@@ -230,6 +252,10 @@ export class RegisteredAutomations {
             Logging.addRegistrationError(data, 'automation', validationError.asError());
             return false;
         }
+        if (defaultIdentifier.test(data.identifier)) {
+            Logging.addRegistrationError(data, 'automation', new Error(`${data.uuid} from ${data.source} still has the default identifier "${data.identifier}" and was not registered. Give the item its own identifier.`));
+            return false;
+        }
         const automation = new Automation(data.source, data.rules, data.identifier, data.uuid, data.version, {
             config: data.config,
             notes: data.notes,
@@ -241,6 +267,7 @@ export class RegisteredAutomations {
             aliases: data.aliases
         });
         this.automations.set(data.uuid, automation);
+        this.#aliases = undefined;
         this.sources.add(data.source);
         Logging.addEntry(Logging.DEBUG, 'Automation Registered: ' + data.identifier + ' from ' + data.source + ' with version ' + data.version);
         return true;
@@ -359,6 +386,7 @@ export class RegisteredAutomations {
         for (const [uuid, automation] of this.automations.entries()) {
             if (automation.source === source) this.automations.delete(uuid);
         }
+        this.#aliases = undefined;
         if (this.automations.size !== initialSize) {
             this.sources.delete(source);
             Logging.addEntry(Logging.DEBUG, 'Unregistered all automations from source: ' + source);
@@ -371,12 +399,14 @@ export class RegisteredAutomations {
                 this.automations.delete(uuid);
             }
         }
+        this.#aliases = undefined;
         if (this.automations.size !== initialSize) {
             Logging.addEntry(Logging.DEBUG, 'Unregistered automation: ' + identifier + ' from ' + source + ' (' + rules + ')');
         }
     }
     unregisterUuid(uuid) {
         if (this.automations.delete(uuid)) {
+            this.#aliases = undefined;
             Logging.addEntry(Logging.DEBUG, 'Unregistered automation with uuid: ' + uuid);
         }
     }
