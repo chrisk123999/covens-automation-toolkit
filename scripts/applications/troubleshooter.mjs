@@ -83,6 +83,14 @@ function formatSource(file) {
     const {location, lines} = sourceLines(file);
     return [location, ...lines.map(({number, text, error}) => `${error ? '>>' : '  '} ${number} | ${text}`)].join('\n');
 }
+function linkUuids(text) {
+    const documentID = `(?:${CONST.ALL_DOCUMENT_TYPES.join('|')})\\.[A-Za-z0-9]{16}`;
+    const uuids = new RegExp(`\\b(?:Compendium\\.[\\w-]+\\.[\\w-]+\\.)?${documentID}(?:\\.${documentID})*\\b`, 'g');
+    return new Handlebars.SafeString(foundry.utils.escapeHTML(text).replace(uuids, uuid => {
+        if (!uuid.startsWith('Compendium.') && !fromUuidSync(uuid, {strict: false})) return uuid;
+        return `<a draggable="true" data-link data-uuid="${uuid}">${uuid}</a>`;
+    }));
+}
 async function findSource(error) {
     const frames = [...(error.stack ?? '').matchAll(/(https?:\/\/[^\s)]+|<anonymous>):(\d+):(\d+)/g)];
     if (error.code) {
@@ -239,10 +247,13 @@ export default class TroubleshooterApp extends CatApp {
             case 'logs': {
                 const recording = Logging.getRecording();
                 const recorder = {active: !!recording && !recording.end, count: recording?.entries.length, discord: constants.DISCORD_URL};
-                const errorRows = this.#sections.logs.groups.flatMap(group => group.rows).filter(row => row.error);
-                await Promise.all(errorRows.map(async row => {
-                    const file = await errorSource(row.error);
-                    if (file) row.source = sourceLines(file, 2);
+                const rows = this.#sections.logs.groups.flatMap(group => group.rows);
+                await Promise.all(rows.map(async row => {
+                    for (const key of ['label', 'detail', 'stack']) if (row[key]) row[key] = linkUuids(row[key]);
+                    const file = row.error && await errorSource(row.error);
+                    if (!file) return;
+                    row.source = sourceLines(file, 2);
+                    row.source.lines.forEach(line => { line.text = linkUuids(line.text); });
                 }));
                 return {...partContext, tab, recorder, panels: [{label: tab.label, section: this.#sections[partId]}]};
             }

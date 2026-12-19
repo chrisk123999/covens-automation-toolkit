@@ -95,6 +95,10 @@
                 "Label": "Granted By",
                 "Hint": "A key that represents the class, feat, race, etc. that granted this document, e.g. 'class:cleric'."
             },
+            "MonsterIdentifier": {
+                "Label": "Monster Identifier",
+                "Hint": "The identifier of the only monster this automation applies to, e.g. 'dire-wolf'."
+            },
             "Aliases": {
                 "Label": "Aliases",
                 "Hint": "Comma-separated alternate identifiers for matching automations to multiple content sources, e.g. 'channel-divinity, channel-divinity-cleric'."

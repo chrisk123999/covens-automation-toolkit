@@ -56,6 +56,7 @@ export default class ItemMedkit extends MedkitApp {
             identifier: new fields.StringField({label: _loc('CAT.MEDKIT.Identifier.Label')}),
             source: new fields.StringField({label: _loc('CAT.MEDKIT.Source.Label'), required: true, blank: false}),
             sourceType: new fields.StringField({label: _loc('CAT.MEDKIT.SourceType.Label')}),
+            monsterIdentifier: new fields.StringField({label: _loc('CAT.MEDKIT.MonsterIdentifier.Label')}),
             aliases: new fields.StringField({label: _loc('CAT.MEDKIT.Aliases.Label')}),
             version: new fields.StringField({label: _loc('CAT.MEDKIT.Version.Label')}),
             ignore: new fields.BooleanField({label: _loc('CAT.MEDKIT.IgnoreItem.Label')}),
@@ -91,6 +92,8 @@ export default class ItemMedkit extends MedkitApp {
         const aliases = this.document.flags.cat?.automation?.aliases;
         if (aliases?.length) context.aliases = aliases.join(', ');
         context.inCompendium = this.document.inCompendium;
+        context.monsterIdentifier = monsterIdentifier;
+        context.showMonsterIdentifier = itemType !== 'spell' && (context.inCompendium || !!monsterIdentifier);
         const availableAutomations = automationUtils.getAvailableAutomations(this.document);
         switch (automationUtils.getAutomationStatus(this.document)) {
             case -2:

@@ -1,3 +1,13 @@
+# 1.0.2 Release:
+## Update Notes:
+- New Monster Identifier field in the CatKit for compendium items, to limit an automation to one monster.
+- CAT logs a console warning at startup when a source has several different automations that match the same items. It also shows in the troubleshooter's Logs tab.
+- UUIDs in the troubleshooter's Logs tab are links that open the document's sheet.
+## Bug Fixes:
+- Compendiums added as an automation source now use their items' monster identifiers and aliases.
+- CatKit windows and dialogs no longer change size on the first click, which could make a button miss the click.
+- Mass apply no longer skips items with several sources when a scene has more than one unlinked token of the same actor. Each token's items can also be ticked and given a source separately.
+
 # 1.0.1 Release:
 ## Update Notes:
 - Aura triggers can fire once per combat for each creature, and roll for every source of the aura, not only the nearest.

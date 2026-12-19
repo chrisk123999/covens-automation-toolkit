@@ -193,8 +193,9 @@ function detachContext(app, options) {
  */
 function bringToFront(app) {
     if (!app.element) return;
-    app.position.zIndex = ++foundry.applications.api.ApplicationV2._maxZ;
-    app.element.style.zIndex = String(app.position.zIndex);
+    const {ApplicationV2} = foundry.applications.api;
+    if (app.hasFrame) return ApplicationV2.prototype.bringToFront.call(app);
+    app.element.style.zIndex = String(++ApplicationV2._maxZ);
     ui.activeWindow = app;
 }
 /**
