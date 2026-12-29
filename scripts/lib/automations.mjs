@@ -243,6 +243,16 @@ export class RegisteredAutomations {
     }
 
     /**
+     * Get the groups of automations from one source that match the same items
+     * @returns {Automation[][]}
+     */
+    getAmbiguousAutomations() {
+        const groups = Map.groupBy(this.automations.values(), ({source, rules, identifier, type, featType, monsterIdentifier, sourceType}) =>
+            [source, rules, identifier, type, ['class', 'monster'].includes(featType) ? featType : '', monsterIdentifier, sourceType].join('|'));
+        return [...groups.values()].filter(group => group.length > 1);
+    }
+
+    /**
      * Register a single automation
      * @param {AutomationData} data
      */
@@ -307,6 +317,29 @@ export class RegisteredAutomations {
     }
 
     /**
+     * Build the registration data of a compendium document or index entry
+     * @param {foundry.abstract.Document|object} document
+     * @param {string} source                   The source id for the automation
+     * @param {object} [options={}]             Additional options
+     * @param {string} [options.documentType]   The document's type, required for index entries
+     * @returns {AutomationData}
+     */
+    getAutomationData(document, source, {documentType = document.documentName} = {}) {
+        return {
+            rules: documentUtils.getRules(document, {documentType}),
+            sourceType: itemUtils.getAdvancementSourceKey(document),
+            aliases: document.flags?.cat?.automation?.aliases,
+            monsterIdentifier: document.flags?.cat?.automation?.monsterIdentifier,
+            version: documentUtils.getVersion(document) || '0',
+            uuid: document.uuid,
+            type: document.type,
+            featType: document.system?.type?.value,
+            identifier: documentUtils.getIdentifier(document, {documentType}),
+            source
+        };
+    }
+
+    /**
      * @callback FetchAutomationInfo
      * @param {foundry.abstract.Document} document
      * @param {AutomationData} defaults Not mutable, return changes from your callback instead.
@@ -325,19 +358,7 @@ export class RegisteredAutomations {
         const documentType = pack.metadata.type;
         Logging.group('Automation Compendium Registered: ' + pack.metadata.label + ' (' + pack.metadata.packageName + ')');
         const results = index.map(document => {
-            const identifier = documentUtils.getIdentifier(document, {documentType});
-            const defaults = {
-                rules: documentUtils.getRules(document, {documentType}),
-                sourceType: itemUtils.getAdvancementSourceKey(document),
-                aliases: document.flags?.cat?.automation?.aliases,
-                monsterIdentifier: document.flags?.cat?.automation?.monsterIdentifier,
-                version: documentUtils.getVersion(document) || '0',
-                uuid: document.uuid,
-                type: document.type,
-                featType: document.system?.type?.value,
-                identifier,
-                source
-            };
+            const defaults = this.getAutomationData(document, source, {documentType});
             const data = infoFetcherCallback ? genericUtils.mergeObject(defaults, infoFetcherCallback(document, genericUtils.duplicate(defaults))) : defaults;
             if (!(data.type in (CONFIG[documentType]?.dataModels ?? {}))) return false;
             return this.registerAutomation(data);

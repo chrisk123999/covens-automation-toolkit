@@ -1138,6 +1138,7 @@ export default class MedkitApp extends CatApp {
         if (this.#rulesValue !== (this.#document.system?.source?.rules ?? null)) return true;
         if (this.#document.documentName !== 'Item') return false;
         if (itemUtils.getAdvancementSourceKey(this.#document) !== genericUtils.getProperty(this.#flags, 'automation.sourceType')) return true;
+        if ((documentUtils.getMonsterIdentifier(this.#document) ?? '') !== (genericUtils.getProperty(this.#flags, 'automation.monsterIdentifier') ?? '')) return true;
         if (this.#document.flags.cat?.automation?.aliases?.length !== genericUtils.getProperty(this.#flags, 'automation.aliases')?.length) return true;
         return false;
     }
@@ -1451,7 +1452,7 @@ export default class MedkitApp extends CatApp {
         return (done, item) => progress.update({pct: done / total, message: _loc('CAT.MEDKIT.MassApply.Progress', {done, total, name: item.name})});
     }
 
-    #massApplyID(item) { return item.actor ? `${item.actor.id}|${item.id}` : item.id; }
+    #massApplyID(item) { return item.uuid.replaceAll('.', '|'); }
 
     static #rulesAutomations(item, rules) {
         return automationUtils.getMassApplyAutomations(item, {rules}).filter(automation => automation.rules === rules);

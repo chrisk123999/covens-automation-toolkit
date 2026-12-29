@@ -478,9 +478,23 @@ async function cardRows(card) {
     const {sections, filter, select = () => true} = CARDS[card];
     return (await constants.troubleshooter.run({sections, filter})).filter(select);
 }
+async function warnAmbiguousAutomations() {
+    await Promise.all(constants.automations.getAmbiguousAutomations().map(async automations => {
+        if (automationUtils.isContentSource(automations[0].source)) return;
+        const items = (await Promise.all(automations.map(automation => automation.getDocument()))).filter(Boolean);
+        if (new Set(items.map(item => automationUtils.getDocumentHash(item))).size < 2) return;
+        const {source, identifier, rules} = automations[0];
+        Logging.addEntry(Logging.WARNING, [
+            `${automationUtils.getSourceName(source)} has ${items.length} different automations for "${identifier}" (${rules})`,
+            'Give each its own Document Identifier, Granted By or Monster Identifier.',
+            ...items.map(item => `- ${item.name}: ${item.uuid}`)
+        ].join('\n'), {force: true});
+    }));
+}
 async function startup() {
     await Promise.resolve();
     await Promise.allSettled(constants.automations.pending);
+    warnAmbiguousAutomations();
     versionRequirements().filter(({outdated}) => outdated).forEach(({module, id, minimum, version}) => genericUtils.notify('CAT.Troubleshooter.OutdatedDependency', {
         type: 'error',
         permanent: true,

@@ -124,7 +124,6 @@ export default class DialogApp extends CatApp {
         this.#context = null;
         this.#activeTab = undefined;
         this.#expandedSections.clear();
-        this.#queuedOpenSections.clear();
         this._armResults();
     }
 
@@ -137,7 +136,6 @@ export default class DialogApp extends CatApp {
 
     /** @this {DialogApp} */
     #expandedSections = new Map();
-    #queuedOpenSections = new Set();
     #activeTab;
 
     /** @this {DialogApp} */
@@ -176,12 +174,6 @@ export default class DialogApp extends CatApp {
             target.closest('[data-collapsible-id]')?.dataset.collapsibleId,
             !collapsible.classList.contains('collapsed')
         );
-    }
-
-    #queueOpenCollapsible(target) {
-        const id = target.closest('[data-collapsible-id]')?.dataset.collapsibleId;
-        if (!id) return;
-        this.#queuedOpenSections.add(id);
     }
 
     #openCollapsible(target) {
@@ -583,7 +575,7 @@ export default class DialogApp extends CatApp {
             id: DialogApp.#makeID(index, i, {parentIndex, header: opts?.header})
         }));
         const subinputs = options.filter(i => i.subinputs?.length);
-        subinputs.forEach(s => {if (s.isChecked) this.#queuedOpenSections.add(s.id);});
+        subinputs.forEach(s => {if (s.isChecked) this.#expandedSections.set(s.id, true);});
         return {
             isCheckbox: true,
             options,
@@ -622,7 +614,7 @@ export default class DialogApp extends CatApp {
         input.stateReason = reason;
         input.isChecked = result;
         if (input.onchange) input.onchange(ctx);
-        if (ctx.group.hasSubinputs && result) this.#queueOpenCollapsible(target);
+        if (ctx.group.hasSubinputs && result) this.#openCollapsible(target);
         await this.render(true);
     }
 
@@ -694,7 +686,7 @@ export default class DialogApp extends CatApp {
             id: DialogApp.#makeID(index, i, {parentIndex, header: opts?.header})
         }));
         const subinputs = options.filter(i => i.subinputs?.length);
-        subinputs.forEach(s => {if (s.isChecked) this.#queuedOpenSections.add(s.id);});
+        subinputs.forEach(s => {if (s.isChecked) this.#expandedSections.set(s.id, true);});
         return {
             isRadio: true,
             options,
@@ -1023,10 +1015,7 @@ export default class DialogApp extends CatApp {
             }
         }
         if (ctx.input.onchange) changed = !!ctx.input.onchange(ctx) || changed;
-        if (ctx.group.hasSubinputs && ctx.input.isChecked) {
-            if (!changed) this.#openCollapsible(targetInput);
-            else this.#queueOpenCollapsible(targetInput);
-        }
+        if (ctx.group.hasSubinputs && ctx.input.isChecked) this.#openCollapsible(targetInput);
 
         if (!changed) return;
         await this.render(true);
@@ -1099,12 +1088,6 @@ export default class DialogApp extends CatApp {
                 token.refresh();
             });
         }
-        for (const id of this.#queuedOpenSections) {
-            const collapsible = this.element.querySelector('#' + id);
-            if (!collapsible) continue;
-            this.#openCollapsible(collapsible);
-        }
-        this.#queuedOpenSections.clear();
         this.element.querySelectorAll('[data-reference-tooltip]').forEach(el => this.#applyTooltip(el));
     }
 }

@@ -48,6 +48,9 @@
         {{#if (or sourceType inCompendium)}}
             {{formGroup fields.sourceType disabled=(not inCompendium) name="flags.cat.automation.sourceType" value=sourceType hint=(localize "CAT.MEDKIT.SourceType.Hint") rootId=@root.rootId}}
         {{/if}}
+        {{#if showMonsterIdentifier}}
+            {{formGroup fields.monsterIdentifier disabled=(not inCompendium) name="flags.cat.automation.monsterIdentifier" value=monsterIdentifier hint=(localize "CAT.MEDKIT.MonsterIdentifier.Hint") rootId=@root.rootId}}
+        {{/if}}
         {{#if (or aliases inCompendium)}}
             {{formGroup fields.aliases disabled=(not inCompendium) name="flags.cat.automation.aliases" value=aliases hint=(localize "CAT.MEDKIT.Aliases.Hint") rootId=@root.rootId}}
         {{/if}}
