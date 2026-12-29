@@ -50,7 +50,7 @@ function getSource(document) {
 function getIdentifier(document, {documentType = document.documentName} = {}) {
     switch (documentType) {
         case 'Activity': return document.identifier;
-        case 'Item': return document.system.identifier || dnd5e.utils.formatIdentifier(document.name);
+        case 'Item': return document.system.identifier || dnd5e.utils.formatIdentifier(document._source?.name ?? document.name);
         default: return document.flags.cat?.identifier ?? document.name.slugify();
     }
 }
@@ -311,33 +311,68 @@ async function modifyBatch(operations) {
     }
 }
 /**
- * Copy an effect from an item, or from an activity's item, as creation data without an `_id`. The origin is the source
- * effect, and an activity source applies its own duration and changes. Any other option is a {@link CatEffectData}
- * property applied with {@link dataUtils.buildEffectData}.
- * @param {foundry.documents.Item|dnd5e.dataModels.activity.BaseActivityData} document
- *                                                 Item or activity holding the effect.
- * @param {string} id                              Id of the effect on the item.
- * @param {object} [options]                       Additional options.
- * @param {EffectDurationData} [options.duration]  Replaces the effect's duration and skips the activity's applied
- *                                                 changes.
+ * Copy an item's effect as creation data, or build one from scratch when no effect has the `identifier`. Other options are
+ * {@link CatEffectData} properties.
+ * @param {foundry.documents.Item|Activity|null} document  Item or activity the effect comes from.
+ * @param {object} options                         Additional options.
+ * @param {string} [options.id]                    Id of the item effect to copy.
+ * @param {string} [options.identifier]            CAT identifier of the item effect to copy, also set on the result.
+ * @param {string} [options.name]                  Effect name.
+ * @param {string} [options.img]                   Effect icon.
+ * @param {string} [options.origin]                Uuid the effect originates from. Defaults to the effect copied by
+ *                                                 `id`, or to `document`.
+ * @param {string[]} [options.statuses]            Replaces the effect's statuses.
+ * @param {number} [options.showIcon]              Replaces the effect's token icon visibility.
+ * @param {object[]} [options.changes]             Changes added to the effect.
+ * @param {object} [options.changeValues]          New values for the effect's changes, keyed by change key.
+ * @param {EffectDurationData} [options.duration]  Effect duration.
  * @param {foundry.documents.Item|boolean} [options.concentrationItem]
  *                                                 When set, the origin is the actor's concentration effect for this
  *                                                 item, or for `document`'s item when `true`.
- * @returns {object|undefined}                     Effect data. Undefined when the effect is missing.
+ * @returns {object|undefined}                     Effect data. Undefined when `id` is passed and no effect has it.
  * @example
- * const effectData = documentUtils.getEffectData(workflow.activity, sourceEffect.id, {rules: '2024', specialDuration: ['turnEnd']});
+ * const effectData = documentUtils.getEffectData(workflow.activity, {identifier: 'blessed', specialDuration: ['turnEnd']});
  * await effectUtils.createEffects(target.actor, [effectData]);
  */
-function getEffectData(document, id, {duration, concentrationItem, ...catData} = {}) {
-    const sourceEffect = document.item ? document.item.effects.get(id) : document.effects.get(id);
-    if (!sourceEffect) return;
-    const effectData = sourceEffect.toObject();
-    delete effectData._id;
-    effectData.origin = !concentrationItem ? sourceEffect.uuid : effectUtils.getConcentrationEffect(document.actor, concentrationItem instanceof Item ? concentrationItem : document.item ?? document)?.uuid;
-    if (duration) effectData.duration = duration;
-    else if (document.documentName === 'Activity') genericUtils.mergeObject(effectData, document.getAppliedEffectChanges(sourceEffect));
+function getEffectData(document, options, _options) {
+    if (foundry.utils.getType(options) !== 'Object') {
+        foundry.utils.logCompatibilityWarning('The `id` parameter for `documentUtils.getEffectData` is now passed in to the options object.', {since: 'CAT 1.0.2', until: 'CAT 1.1.0', once: true});
+        options = {..._options, id: options};
+    }
+    const {id, identifier, name, img, origin, statuses, showIcon, changes = [], changeValues = {}, duration, concentrationItem, ...catData} = options;
+    const item = document?.documentName === 'Item' ? document : document?.item;
+    const activity = document?.documentName === 'Activity' ? document : undefined;
+    const sourceEffect = id ? item?.effects.get(id) : identifier && item && getEffectByIdentifier(item, identifier);
+    if ('id' in options && !sourceEffect) return;
+    let effectData;
+    if (sourceEffect) {
+        effectData = sourceEffect.toObject();
+        delete effectData._id;
+        delete effectData.flags.cat?.hidden;
+        effectData.origin = origin ?? (id ? sourceEffect.uuid : document);
+        if (duration) effectData.duration = duration;
+        else if (activity) genericUtils.mergeObject(effectData, activity.getAppliedEffectChanges(sourceEffect));
+    } else {
+        effectData = {
+            name: activity && !activityUtils.hasDefaultName(activity) ? activity.name : item?.name,
+            img: activity && !activityUtils.hasDefaultIcon(activity) ? activity.img : item?.img,
+            origin: origin ?? document,
+            duration: duration ?? (activity ? activityUtils.getEffectDuration(activity) : undefined),
+            system: {changes: []}
+        };
+    }
+    if (name) effectData.name = name;
+    if (img) effectData.img = img;
+    if (statuses) effectData.statuses = statuses;
+    if (showIcon !== undefined) effectData.showIcon = showIcon;
+    effectData.system.changes = [...effectData.system.changes.map(change => change.key in changeValues ? {...change, value: changeValues[change.key]} : change), ...changes];
+    effectData.system.magical ||= itemUtils.isMagical(item);
+    if (concentrationItem) effectData.origin = effectUtils.getConcentrationEffect(document.actor, concentrationItem instanceof Item ? concentrationItem : item)?.uuid;
+    if (identifier) dataUtils.setIdentifier(effectData, identifier);
+    if (document) catData.rules ??= getRules(item ?? document);
+    if (activity) catData.activityUuid ??= activity.uuid;
     dataUtils.buildEffectData(effectData, catData);
-    if (document.documentName === 'Activity' && effectData.system?.origin?.effect) effectData.system.origin.activity ??= document.uuid;
+    if (activity && effectData.system.origin?.effect) effectData.system.origin.activity ??= activity.uuid;
     return effectData;
 }
 /**
@@ -358,48 +393,19 @@ function isMagical(document) {
     }
 }
 /**
- * Build effect creation data from scratch. A spell or magical item marks the effect magical, and an activity supplies
- * the duration when none is passed. Any other option is a {@link CatEffectData} property applied with
- * {@link dataUtils.buildEffectData}.
- * @param {foundry.abstract.Document} document     Item or activity the effect comes from.
- * @param {object} [options]                       Additional options.
- * @param {string} [options.name]                  Effect name.
- * @param {string} [options.img]                   Effect icon.
- * @param {string} [options.origin]                Uuid the effect originates from.
- * @param {string} [options.identifier]            CAT identifier other macros look this effect up by.
- * @param {object[]} [options.changes]             Stored as `system.changes`.
- * @param {EffectDurationData} [options.duration]  Effect duration.
- * @returns {object}                               Effect data ready for creation.
- * @example
- * const effectData = documentUtils.getBaseEffectData(workflow.activity, {
- *      identifier: 'blessed', changes: [{key: 'system.rolls.attack.bonus', type: 'add', value: '1d4'}]
- * });
+ * Build effect creation data from scratch, ignoring the item's own effects.
+ * @deprecated Use {@link getEffectData} instead.
+ * @since 1.0.2
+ * @until 1.1.0
+ * @param {foundry.abstract.Document} document  Item or activity the effect comes from.
+ * @param {object} [options]                    Options of {@link getEffectData}, without `id`.
+ * @returns {object}                            Effect data ready for creation.
  */
-function getBaseEffectData(document, {name, img, origin, identifier, changes = [], duration, ...buildOptions} = {}) {
-    buildOptions ??= {};
-    const item = document?.documentName === 'Item' ? document : document?.item;
-    switch (document?.documentName) {
-        case 'Activity':
-            name ??= activityUtils.hasDefaultName(document) ? item.name : document.name;
-            img ??= activityUtils.hasDefaultIcon(document) ? item.img : document.img;
-            duration ??= activityUtils.getEffectDuration(document);
-            buildOptions.activityUuid ??= document.uuid;
-            break;
-        case 'Item':
-            name ??= item.name;
-            img ??= item.img;
-            break;
-    }
-    const effectData = {
-        name, img, origin, duration,
-        system: {changes, magical: itemUtils.isMagical(item)}
-    };
-    if (document) {
-        if (!origin) dataUtils.setOrigin(effectData, document);
-        buildOptions.rules ??= getRules(document);
-    }
+function getBaseEffectData(document, {identifier, ...options} = {}) {
+    foundry.utils.logCompatibilityWarning('`documentUtils.getBaseEffectData` has been deprecated. Please use `documentUtils.getEffectData` instead.', {since: 'CAT 1.0.2', until: 'CAT 1.1.0', once: true});
+    const effectData = getEffectData(document, options);
     if (identifier) dataUtils.setIdentifier(effectData, identifier);
-    return dataUtils.buildEffectData(effectData, buildOptions);
+    return effectData;
 }
 /**
  * Blank every string under a `description`, `biography`, `hint` or `chatFlavor` key, at any depth. Effect changes whose

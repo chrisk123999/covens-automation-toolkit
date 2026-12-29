@@ -2,6 +2,11 @@
     data-tab="{{tab.id}}">
     {{> "modules/cat/templates/medkit/shared/identifier-field.hbs"}}
 
+    <fieldset data-section="effect-properties">
+        <legend>{{localize "CAT.MEDKIT.TABS.DocProps"}}</legend>
+        {{formGroup fields.hidden name="flags.cat.hidden" value=hidden hint=(localize "CAT.MEDKIT.Effect.Hidden.Hint") rootId=@root.rootId}}
+    </fieldset>
+
     <fieldset data-section="conditions">
         <legend>{{localize "CAT.MEDKIT.Effect.Conditions.Label"}}</legend>
         <div class="form-group combo">

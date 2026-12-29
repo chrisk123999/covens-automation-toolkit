@@ -184,5 +184,6 @@ export function initHooks() {
     Hooks.on(constants.miscHookNames.renderTidy5eCharacterSheetQuadrone, activities.markHiddenActivities);
     Hooks.on(constants.miscHookNames.renderTidy5eNpcSheetQuadrone, activities.markHiddenActivities);
     Hooks.on(constants.miscHookNames.tidyGetActivitiesForPlay, activities.tidyActivitiesForPlay);
+    Hooks.on(constants.miscHookNames.tidyPrepareSheetContext, activities.tidyHideFromPlayers);
     Hooks.once(constants.miscHookNames.macroautocomplete, macroautocomplete.registerCAT);
 }

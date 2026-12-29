@@ -584,10 +584,9 @@ async function deletePathWalls(region) {
  * await regionUtils.addRegionTimer(activity, region, 1);
  */
 async function addRegionTimer(activity, region, rounds = Number(activity.duration.value) || 1) {
-    const effectData = documentUtils.getBaseEffectData(activity, {
+    const effectData = documentUtils.getEffectData(activity, {
         name: activity.item.name,
         img: activity.item.img,
-        origin: activity.uuid,
         duration: {value: rounds, units: 'rounds', expiry: 'targetEnd'}
     });
     const [effect] = await effectUtils.createEffects(activity.actor, [effectData]) ?? [];
