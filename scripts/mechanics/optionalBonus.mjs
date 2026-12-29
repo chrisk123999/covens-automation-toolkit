@@ -323,7 +323,7 @@ async function rollPreRoll(type, actor, data, session) {
     const event = new Events[rollEvents[type]](actor, constants.rollPasses.optionalBonus, data);
     const bonuses = (await event.run({multiResult: true, canOverlap: true})).filter(i => i.document);
     session.collect(bonuses, {targetActor: actor, type});
-    await session.phase(constants.bonusPhases.preRoll, {rollLabel: getRollLabel(type, data.config)});
+    await session.phase(constants.bonusPhases.preRoll, {rollLabel: getRollLabel(data.config?.saveType || type, data.config)});
 }
 
 async function rollResult(type, actor, data, session) {
@@ -331,11 +331,17 @@ async function rollResult(type, actor, data, session) {
     const fumble = type === 'save' && data.roll.isFumble && MidiQOL.checkRule('criticalSaves');
     const {minimum, maximum} = data.roll.options;
     const predetermined = (minimum && minimum >= target) || (maximum && maximum < target);
-    let roll = await rollPhase(actor, data.roll, session, constants.bonusPhases.preResult, {prompt: !fumble && !predetermined, rollLabel: getRollLabel(type, data.config)});
+    let roll = await rollPhase(actor, data.roll, session, constants.bonusPhases.preResult, {
+        prompt: !fumble && !predetermined,
+        rollLabel: getRollLabel(data.config?.saveType || type, data.config)
+    });
     session.outcome = {isCritical: roll.isCritical, isFumble: roll.isFumble};
     if (!roll.isSuccess && !roll.isFailure) session.outcome.noDC = true;
     else session.outcome.success = roll.isSuccess;
-    roll = await rollPhase(actor, roll, session, constants.bonusPhases.postResult, {prompt: !fumble && !predetermined && !session.outcome.success, rollLabel: getRollLabel(type, data.config)});
+    roll = await rollPhase(actor, roll, session, constants.bonusPhases.postResult, {
+        prompt: !fumble && !predetermined && !session.outcome.success,
+        rollLabel: getRollLabel(data.config?.saveType || type, data.config)
+    });
     await session.close();
     return roll;
 }
@@ -345,8 +351,10 @@ function getRollLabel(type, {ability, skill, tool} = {}) {
     const a = abilities[ability]?.label ?? ability;
     switch(type) {
         case 'attack': return _loc('DND5E.AttackRoll');
-        case 'damage': return _loc('DND5E.DamageRoll');
         case 'check': return _loc('DND5E.AbilityPromptTitle', {ability: a});
+        case 'concentration': return _loc('DND5E.ToolPromptTitle', {tool: _loc('DND5E.Concentration')});
+        case 'damage': return _loc('DND5E.DamageRoll');
+        case 'death': return _loc('DND5E.DeathSavingThrow');
         case 'save': return _loc('DND5E.SavePromptTitle', {ability: a});
         case 'skill': return _loc('DND5E.SkillPromptTitle', {ability: a, skill: skills[skill]?.label ?? skill});
         case 'tool': return _loc('DND5E.ToolPromptTitle', {tool: constants.toolOptions.find(o => o.value === tool)?.label ?? tool});

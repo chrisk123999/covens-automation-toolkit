@@ -1220,8 +1220,12 @@
                 "Hint": "Summons that share their owner's initiative are grouped with the owner in the combat tracker."
             },
             "HideActivitiesOnActorSheet": {
-                "Name": "Hide Hidden Activities from the GM on Actor Sheets",
-                "Hint": "Removes activities marked as hidden in the CatKit from the GM's view of actor sheets."
+                "Name": "Invisible Hidden Activities (GM)",
+                "Hint": "Fully hides activities marked as hidden in the CatKit from the GM's view of actor sheets."
+            },
+            "HideActivitiesOnPlayerActorSheet": {
+                "Name": "Invisible Hidden Activities (Player)",
+                "Hint": "Fully hides activities marked as hidden in the CatKit from the player's view of actor sheets."
             },
             "DiceSoNice": {
                 "Name": "Dice So Nice",

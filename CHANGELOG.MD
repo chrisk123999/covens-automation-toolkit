@@ -1,13 +1,13 @@
 # 1.0.2 Release:
 ## Update Notes:
 - New Hidden Effect option in the CatKit for effects.
-- Hidden activities are now always hidden from players on item and actor sheets. The Hide Hidden Activities setting only affects what the GM sees on actor sheets.
-## API Update Notes:
-- `documentUtils.getEffectData` now takes an options object, and can find an effect by `identifier` or build one from scratch.
-- Deprecated `documentUtils.getBaseEffectData`, `effectUtils.createItemEffect` and `getEffectData(document, id, options)`, removing in 1.1.0.
+- Introduced settings for making hidden activities fully invisible on item and actor sheets, with options for player and GM.
 - New Monster Identifier field in the CatKit for compendium items, to limit an automation to one monster.
 - CAT logs a console warning at startup when a source has several different automations that match the same items. It also shows in the troubleshooter's Logs tab.
 - UUIDs in the troubleshooter's Logs tab are links that open the document's sheet.
+## API Update Notes:
+- `documentUtils.getEffectData` now takes an options object, and can find an effect by `identifier` or build one from scratch.
+- Deprecated `documentUtils.getBaseEffectData`, `effectUtils.createItemEffect` and `getEffectData(document, id, options)`, removing in 1.1.0.
 ## Bug Fixes:
 - Items without an identifier are still found while an effect renames them.
 - Compendiums added as an automation source now use their items' monster identifiers and aliases.

@@ -129,6 +129,11 @@ const settings = {
         default: false,
         menu: 'interface'
     },
+    hideActivitiesOnPlayerActorSheet: {
+        type: Boolean,
+        default: true,
+        menu: 'interface'
+    },
     diceSoNice: {
         type: Boolean,
         default: true,

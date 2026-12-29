@@ -7,7 +7,9 @@ function hiddenActivities({activities, item}) {
     activities.push(...filteredActivities);
 }
 function tidyActivitiesForPlay(item, data) {
-    if (game.user.isGM && !game.settings.get('cat', 'hideActivitiesOnActorSheet')) return;
+    if (game.user.isGM) {
+        if (!game.settings.get('cat', 'hideActivitiesOnActorSheet')) return;
+    } else if (!game.settings.get('cat', 'hideActivitiesOnPlayerActorSheet')) return;
     data.activities = data.activities.filter(activity => !activity.flags.cat?.hidden);
 }
 const observedSheets = new WeakSet();
@@ -42,7 +44,6 @@ function markRows(document, element, hide) {
         const badge = hiddenRowBadge(document, row);
         if (!badge) return;
         row.toggleAttribute('data-cat-concealed', hide);
-        if (!game.user.isGM) return;
         row.classList.add('cat-hidden-row');
         if (hide || row.querySelector('.cat-hidden-row-icon')) return;
         const image = row.querySelector('.activity-name .item-image, .effect-name .item-image, .tidy-table-row-use-button .item-image');
@@ -65,7 +66,11 @@ function markHiddenActivities(app, element) {
     const isTidy = element.classList.contains('tidy5e-sheet');
     if (document.documentName === 'Item' && !observedSheets.has(element) && !document.effects.some(isHiddenEffect) && !document.system.activities?.some(activity => activity.flags.cat?.hidden)) return;
     const update = () => {
-        const hide = !game.user.isGM || (document.documentName === 'Actor' && game.settings.get('cat', 'hideActivitiesOnActorSheet'));
+        const hide = document.documentName === 'Actor' && game.settings.get('cat',
+            game.user.isGM
+                ? 'hideActivitiesOnActorSheet'
+                : 'hideActivitiesOnPlayerActorSheet'
+        );
         markRows(document, element, hide);
         if (isTidy && document.documentName === 'Item' && !game.user.isGM) fixTidyEffectCount(document, element);
     };

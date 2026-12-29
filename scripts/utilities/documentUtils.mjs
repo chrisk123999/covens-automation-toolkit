@@ -343,7 +343,7 @@ function getEffectData(document, options, _options) {
     const item = document?.documentName === 'Item' ? document : document?.item;
     const activity = document?.documentName === 'Activity' ? document : undefined;
     const sourceEffect = id ? item?.effects.get(id) : identifier && item && getEffectByIdentifier(item, identifier);
-    if ('id' in options && !sourceEffect) return;
+    if (('identifier' in options || 'id' in options) && !sourceEffect) return;
     let effectData;
     if (sourceEffect) {
         effectData = sourceEffect.toObject();
