@@ -1219,13 +1219,17 @@
                 "Name": "Group Summons With Owner",
                 "Hint": "Summons that share their owner's initiative are grouped with the owner in the combat tracker."
             },
-            "HideActivitiesOnActorSheet": {
-                "Name": "Invisible Hidden Activities (GM)",
-                "Hint": "Fully hides activities marked as hidden in the CatKit from the GM's view of actor sheets."
+            "HideAutomationRowsPlayers": {
+                "Name": "Hide Automation Rows From Players",
+                "Hint": "Which rows marked as hidden in the CatKit are removed from sheets for players.",
+                "activities": "Activities",
+                "effects": "Effects"
             },
-            "HideActivitiesOnPlayerActorSheet": {
-                "Name": "Invisible Hidden Activities (Player)",
-                "Hint": "Fully hides activities marked as hidden in the CatKit from the player's view of actor sheets."
+            "HideAutomationRowsGM": {
+                "Name": "Hide Automation Rows From GMs",
+                "Hint": "Which rows marked as hidden in the CatKit are removed from sheets for GMs, who must clear this setting to edit those rows again.",
+                "activities": "Activities",
+                "effects": "Effects"
             },
             "DiceSoNice": {
                 "Name": "Dice So Nice",
