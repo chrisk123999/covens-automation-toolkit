@@ -1,18 +1,20 @@
 # 1.0.2 Release:
 ## Update Notes:
 - New Hidden Effect option in the CatKit for effects.
-- Introduced settings for making hidden activities fully invisible on item and actor sheets, with options for player and GM.
+- New Hide Automation Rows From Players and Hide Automation Rows From GMs settings choose whether hidden activities, hidden effects or both are removed from sheets.
 - New Monster Identifier field in the CatKit for compendium items, to limit an automation to one monster.
 - CAT logs a console warning at startup when a source has several different automations that match the same items. It also shows in the troubleshooter's Logs tab.
 - UUIDs in the troubleshooter's Logs tab are links that open the document's sheet.
 ## API Update Notes:
-- `documentUtils.getEffectData` now takes an options object, and can find an effect by `identifier` or build one from scratch.
+- `documentUtils.getEffectData` now takes an options object, and can find an effect by `identifier` or build one from scratch. Its `defaults` only apply when the item has no matching effect. Its `required` option returns nothing and logs a warning when the item has no matching effect.
+- `documentUtils.getEffectByIdentifier` can skip hidden effects with `excludeHidden`.
 - Deprecated `documentUtils.getBaseEffectData`, `effectUtils.createItemEffect` and `getEffectData(document, id, options)`, removing in 1.1.0.
 ## Bug Fixes:
 - Items without an identifier are still found while an effect renames them.
 - Compendiums added as an automation source now use their items' monster identifiers and aliases.
 - CatKit windows and dialogs no longer change size on the first click, which could make a button miss the click.
 - Mass apply no longer skips items with several sources when a scene has more than one unlinked token of the same actor. Each token's items can also be ticked and given a source separately.
+- Hidden effects no longer show in expanded item rows on Tidy5e sheets.
 
 # 1.0.1 Release:
 ## Update Notes:

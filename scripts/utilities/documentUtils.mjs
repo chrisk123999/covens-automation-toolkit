@@ -3,7 +3,7 @@
  * identifiers, rules, cast data and effect data.
  * @module
  */
-import {constants} from '../lib/_module.mjs';
+import {constants, Logging} from '../lib/_module.mjs';
 import {activityUtils, actorUtils, automationUtils, dataUtils, effectUtils, genericUtils, itemUtils, queryUtils, regionUtils, tokenUtils} from './_module.mjs';
 /** @import {CatEffectData} from './dataUtils.mjs' */
 /** @import {EffectDurationData} from '@client/documents/_types.mjs' */
@@ -258,12 +258,13 @@ async function setFlag(document, scope, key, value) {
  * @param {boolean} [options.multiple]            Return an array of every match rather than the first.
  * @param {boolean} [options.includeItemEffects]  On an actor, also search the effects on its items.
  * @param {Actor5e} [options.sourceActor]         Only match effects this actor applied.
+ * @param {boolean} [options.excludeHidden]       Skip effects hidden with the CatKit.
  * @returns {ActiveEffect|ActiveEffect[]|undefined}
  * @example
  * const effect = documentUtils.getEffectByIdentifier(target.actor, 'hexed', {sourceActor: actor});
  */
-function getEffectByIdentifier(document, identifier, {multiple, includeItemEffects, sourceActor} = {}) {
-    const predicate = effect => getIdentifier(effect) === identifier && (!sourceActor || effectUtils.isFromActor(effect, sourceActor));
+function getEffectByIdentifier(document, identifier, {multiple, includeItemEffects, sourceActor, excludeHidden} = {}) {
+    const predicate = effect => getIdentifier(effect) === identifier && !(excludeHidden && effect.flags.cat?.hidden) && (!sourceActor || effectUtils.isFromActor(effect, sourceActor));
     let effects;
     if (document.documentName === 'Actor') {
         effects = actorUtils.getEffects(document, {includeItemEffects});
@@ -310,6 +311,10 @@ async function modifyBatch(operations) {
         }));
     }
 }
+function getItemEffect(item, identifier) {
+    const effects = getEffectByIdentifier(item, identifier, {multiple: true});
+    return effects.find(effect => effect.flags.cat?.hidden) ?? effects.find(effect => !effect.isAppliedEnchantment);
+}
 /**
  * Copy an item's effect as creation data, or build one from scratch when no effect has the `identifier`. Other options are
  * {@link CatEffectData} properties.
@@ -319,17 +324,20 @@ async function modifyBatch(operations) {
  * @param {string} [options.identifier]            CAT identifier of the item effect to copy, also set on the result.
  * @param {string} [options.name]                  Effect name.
  * @param {string} [options.img]                   Effect icon.
+ * @param {boolean} [options.required]             Returns nothing and logs a warning when no effect has the
+ *                                                 `identifier`.
  * @param {string} [options.origin]                Uuid the effect originates from. Defaults to the effect copied by
- *                                                 `id`, or to `document`.
+ *                                                 `id` or a required `identifier`, or to `document`.
  * @param {string[]} [options.statuses]            Replaces the effect's statuses.
  * @param {number} [options.showIcon]              Replaces the effect's token icon visibility.
  * @param {object[]} [options.changes]             Changes added to the effect.
  * @param {object} [options.changeValues]          New values for the effect's changes, keyed by change key.
  * @param {EffectDurationData} [options.duration]  Effect duration.
+ * @param {object} [options.defaults]              Options used only when no effect has the `identifier`.
  * @param {foundry.documents.Item|boolean} [options.concentrationItem]
  *                                                 When set, the origin is the actor's concentration effect for this
  *                                                 item, or for `document`'s item when `true`.
- * @returns {object|undefined}                     Effect data. Undefined when `id` is passed and no effect has it.
+ * @returns {object|undefined}                     Effect data. Undefined when no effect has the `id` or required `identifier`.
  * @example
  * const effectData = documentUtils.getEffectData(workflow.activity, {identifier: 'blessed', specialDuration: ['turnEnd']});
  * await effectUtils.createEffects(target.actor, [effectData]);
@@ -339,17 +347,21 @@ function getEffectData(document, options, _options) {
         foundry.utils.logCompatibilityWarning('The `id` parameter for `documentUtils.getEffectData` is now passed in to the options object.', {since: 'CAT 1.0.2', until: 'CAT 1.1.0', once: true});
         options = {..._options, id: options};
     }
-    const {id, identifier, name, img, origin, statuses, showIcon, changes = [], changeValues = {}, duration, concentrationItem, ...catData} = options;
     const item = document?.documentName === 'Item' ? document : document?.item;
     const activity = document?.documentName === 'Activity' ? document : undefined;
-    const sourceEffect = id ? item?.effects.get(id) : identifier && item && getEffectByIdentifier(item, identifier);
-    if (('identifier' in options || 'id' in options) && !sourceEffect) return;
+    const sourceEffect = options.id ? item?.effects.get(options.id) : options.identifier && item && getItemEffect(item, options.identifier);
+    if ('id' in options && !sourceEffect) return;
+    if (options.required && !sourceEffect) {
+        Logging.addEntry(Logging.WARNING, `Failed to locate a required effect. (document) ${document?.uuid} (effect identifier) ${options.identifier}`);
+        return;
+    }
+    const {id, identifier, required, name, img, origin, statuses, showIcon, changes = [], changeValues = {}, duration, concentrationItem, defaults, ...catData} = sourceEffect ? options : {...options.defaults, ...options};
     let effectData;
     if (sourceEffect) {
         effectData = sourceEffect.toObject();
         delete effectData._id;
         delete effectData.flags.cat?.hidden;
-        effectData.origin = origin ?? (id ? sourceEffect.uuid : document);
+        effectData.origin = origin ?? (id || required ? sourceEffect.uuid : document);
         if (duration) effectData.duration = duration;
         else if (activity) genericUtils.mergeObject(effectData, activity.getAppliedEffectChanges(sourceEffect));
     } else {
