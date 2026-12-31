@@ -486,7 +486,7 @@ async function warnAmbiguousAutomations() {
         const {source, identifier, rules} = automations[0];
         Logging.addEntry(Logging.WARNING, [
             `${automationUtils.getSourceName(source)} has ${items.length} different automations for "${identifier}" (${rules})`,
-            'Give each its own Document Identifier, Granted By or Monster Identifier.',
+            'Give each its own Document Identifier or Granted By.',
             ...items.map(item => `- ${item.name}: ${item.uuid}`)
         ].join('\n'), {force: true});
     }));

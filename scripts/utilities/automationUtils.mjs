@@ -20,16 +20,9 @@ function getCurrentAutomation(item) {
     const identifier = documentUtils.getIdentifier(item);
     const rules = documentUtils.getRules(item);
     const source = documentUtils.getSource(item);
-    const type = item.type;
-    const sourceType = itemUtils.getAdvancementSourceKey(item);
-    const monsterIdentifier = documentUtils.getMonsterIdentifier(item);
-    const featType = documentUtils.getMatchFeatType(item);
     if (!identifier || !rules) return;
-    if (!source) {
-        const allAutomations = constants.automations.getAutomationByIdentifier(identifier, {rules, multiple: true, type, featType, monsterIdentifier, sourceType});
-        return allAutomations.find(automation => automation.uuid === item.uuid);
-    }
-    return constants.automations.getAutomationByIdentifier(identifier, {rules, source, monsterIdentifier, type, featType, sourceType});
+    if (!source) return constants.automations.automations.get(item.uuid);
+    return constants.automations.getAutomationByIdentifier(identifier, {rules, source, ...itemUtils.getAutomationCriteria(item)});
 }
 /**
  * Whether the item is the registered automation's own source document, rather than a copy an automation was applied to.
@@ -126,7 +119,7 @@ function isUpToDate(item, {automation} = {}) {
     return true;
 }
 /**
- * Every registered automation matching the item's identifier, across all sources and in registration order. Items
+ * Every registered automation matching the item's identifier, across all sources and most specific first. Items
  * without rules match every rules version.
  * @param {Item5e} item                        Item to look up.
  * @param {object} [options]                   Additional options.
@@ -138,9 +131,7 @@ function isUpToDate(item, {automation} = {}) {
  */
 function getAvailableAutomations(item, {excludeSources = [], rules = documentUtils.getRules(item) ?? 'all'} = {}) {
     const identifier = documentUtils.getIdentifier(item);
-    const type = item.type;
-    const sourceType = itemUtils.getAdvancementSourceKey(item);
-    return constants.automations.getAutomationByIdentifier(identifier, {rules, multiple: true, type, featType: documentUtils.getMatchFeatType(item), excludeSources, sourceType, monsterIdentifier: documentUtils.getMonsterIdentifier(item)});
+    return constants.automations.getAutomationByIdentifier(identifier, {rules, multiple: true, excludeSources, ...itemUtils.getAutomationCriteria(item)});
 }
 /**
  * Read one automation config value from a document. Falls back to the default registered on the matching automation, or
@@ -636,8 +627,7 @@ async function prepareItemUpdate(item, {source, rules}) {
     let automation;
     const identifier = documentUtils.getIdentifier(item);
     if (source) {
-        const sourceType = itemUtils.getAdvancementSourceKey(item);
-        automation = constants.automations.getAutomationByIdentifier(identifier, {rules, source, monsterIdentifier: documentUtils.getMonsterIdentifier(item), type: item.type, featType: documentUtils.getMatchFeatType(item), sourceType});
+        automation = constants.automations.getAutomationByIdentifier(identifier, {rules, source, ...itemUtils.getAutomationCriteria(item)});
     } else {
         automation = getAppliedOrPreferredAutomation(item);
     }

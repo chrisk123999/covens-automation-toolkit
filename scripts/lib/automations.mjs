@@ -12,7 +12,8 @@ const defaultIdentifier = /^(new-)?(background|class|consumable|container|equipm
  * @property {string} uuid
  * @property {AutomationConfig[]} [config]
  * @property {string} [notes]
- * @property {string} [sourceType] The key for an advancement source that would grant this document, e.g. 'class:cleric'.
+ * @property {string|string[]} [sourceType] Keys for what this document comes from, e.g. 'class:cleric' or 'npc:wolf'.
+ * @property {string|string[]} [monsterIdentifier] Monster identifiers, added to `sourceType` as 'npc:<identifier>'.
  * @property {string[]} [aliases] Other identifiers this automation also matches, e.g. the SRD's identifier for the same feature.
  * @property {object} [scales] Provide advancement scale data.
  * @property {string} [type] Override the document type.
@@ -31,7 +32,7 @@ const defaultIdentifier = /^(new-)?(background|class|consumable|container|equipm
  */
 
 class Automation {
-    constructor(source, rules, identifier, uuid, version, {config = {}, notes, monsterIdentifier, scales, type, featType, sourceType, aliases} = {}) {
+    constructor(source, rules, identifier, uuid, version, {config = {}, notes, scales, type, featType, sourceType = [], aliases} = {}) {
         this.source = source;
         this.rules = rules;
         this.identifier = identifier;
@@ -39,7 +40,6 @@ class Automation {
         this.uuid = uuid;
         this.config = config;
         this.notes = notes;
-        this.monsterIdentifier = monsterIdentifier;
         this.scales = scales;
         this.type = type;
         this.featType = featType;
@@ -83,11 +83,6 @@ class Automation {
     notes;
 
     /**
-     * @type {string}
-     */
-    monsterIdentifier;
-
-    /**
      * @type {array}
      */
     scales;
@@ -103,7 +98,7 @@ class Automation {
     featType;
 
     /**
-     * @type {string}
+     * @type {string[]}
      */
     sourceType;
 
@@ -129,11 +124,10 @@ export class RegisteredAutomations {
         uuid: new fields.StringField({required: true, nullable: false}),
         config: new fields.ObjectField({required: false, nullable: false}),
         notes: new fields.StringField({required: false, nullable: false}),
-        monsterIdentifier: new fields.StringField({required: false, nullable: false}),
         scales: new fields.ArrayField(new fields.ObjectField({required: true, nullable: false}), {required: false}),
         type: new fields.StringField({required: false, nullable: false}),
         featType: new fields.StringField({required: false, nullable: false}),
-        sourceType: new fields.StringField({required: false, nullable: false}),
+        sourceType: new fields.ArrayField(new fields.StringField({required: true, nullable: false, blank: false}), {required: false}),
         aliases: new fields.ArrayField(new fields.StringField({required: true, nullable: false}), {required: false})
     });
     #multiAutomationsSchema = new fields.ArrayField(this.#automationsSchema);
@@ -149,9 +143,27 @@ export class RegisteredAutomations {
     sources = new Set();
 
     /**
-     * @type {Map<string, Set<string>>|undefined}
+     * @type {Map<string, Automation[]>|undefined}
      */
-    #aliases;
+    #byIdentifier;
+
+    /**
+     * Every automation registered under an identifier or alias, in registration order.
+     * @param {string} identifier
+     * @returns {Automation[]}
+     */
+    #getCandidates(identifier) {
+        if (!this.#byIdentifier) {
+            this.#byIdentifier = new Map();
+            for (const automation of this.automations.values()) {
+                for (const key of new Set([automation.identifier, ...(automation.aliases ?? [])])) {
+                    if (!this.#byIdentifier.has(key)) this.#byIdentifier.set(key, []);
+                    this.#byIdentifier.get(key).push(automation);
+                }
+            }
+        }
+        return this.#byIdentifier.get(identifier) ?? [];
+    }
 
     /**
      * The aliases of every automation registered under an identifier.
@@ -159,13 +171,8 @@ export class RegisteredAutomations {
      * @returns {Set<string>}
      */
     getAliases(identifier) {
-        this.#aliases ??= [...this.automations.values()].reduce((map, automation) => {
-            if (!automation.aliases?.length) return map;
-            if (!map.has(automation.identifier)) map.set(automation.identifier, new Set());
-            automation.aliases.forEach(alias => map.get(automation.identifier).add(alias));
-            return map;
-        }, new Map());
-        return this.#aliases.get(identifier) ?? new Set();
+        const automations = this.#getCandidates(identifier).filter(automation => automation.identifier === identifier);
+        return new Set(automations.flatMap(automation => automation.aliases ?? []));
     }
 
     /**
@@ -207,39 +214,42 @@ export class RegisteredAutomations {
      * @param {'all'|'2014'|'2024'} [options.rules='all']   The ruleset of the automation
      * @param {string} [options.source='all']               The source of the automation
      * @param {boolean} [options.multiple=false]            Whether to return all matching automations or only one
-     * @param {string} [options.monsterIdentifier]          Match using a monster identifier as well. Monster-specific automations never match without it
      * @param {string} [options.type]                       The item type to get automation(s) for
-     * @param {string} [options.featType]                   The item's `system.type.value`, or 'class' on an NPC with class levels
-     * @param {string} [options.sourceType]                 A key representing the advancement source for the item, if any, e.g. 'class:cleric'
+     * @param {string} [options.featType]                   The item's `system.type.value`
+     * @param {string|string[]} [options.sourceType]        Keys for what the item comes from, e.g. 'class:cleric' or 'npc:wolf'. Monster-specific automations never match without their monster's key
+     * @param {string|string[]} [options.monsterIdentifier] Monster identifiers, added to `sourceType` as 'npc:<identifier>'
      * @param {string[]} [options.excludeSources]           Which sources to exclude from consideration, if any
-     * @returns {Automation[]|Automation|undefined}
+     * @returns {Automation[]|Automation|undefined}         The most specific automations come first
      */
-    getAutomationByIdentifier(identifier, {rules = 'all', source = 'all', multiple = false, monsterIdentifier, type, featType, sourceType, excludeSources = []} = {}) {
+    getAutomationByIdentifier(identifier, {rules = 'all', source = 'all', multiple = false, type, featType, sourceType, monsterIdentifier, excludeSources = []} = {}) {
         if (defaultIdentifier.test(identifier)) return multiple ? [] : undefined;
+        const itemSources = itemUtils.normalizeSourceTypes({sourceType, monsterIdentifier});
+        const isMonster = key => key.startsWith('npc:');
+        const hasGranter = itemSources.some(key => !isMonster(key));
+        const isMonsterFeature = featType === 'monster' || (!featType && !hasGranter && itemSources.length > 0);
+        const namesMonster = automation => automation.sourceType.some(key => isMonster(key) && itemSources.includes(key));
+        const namesGranter = automation => automation.sourceType.some(key => !isMonster(key) && itemSources.some(itemKey => itemKey === key || itemKey.startsWith(key + '-')));
         const predicate = automation => {
-            if (automation.identifier !== identifier && !automation.aliases?.includes(identifier)) return false;
             if (rules !== 'all' && automation.rules !== 'all' && automation.rules !== rules) return false;
             if (source !== 'all' && automation.source !== source) return false;
             if (excludeSources.includes(automation.source)) return false;
-            if (automation.monsterIdentifier && automation.monsterIdentifier !== monsterIdentifier) return false;
-            const weaponAsMonsterFeature = type === 'weapon' && !!monsterIdentifier && automation.type === 'feat' && automation.featType === 'monster' && (featType === 'natural' || !!automation.monsterIdentifier);
-            if (type && type !== automation.type && !weaponAsMonsterFeature) return false;
-            if (monsterIdentifier && featType !== 'class' && automation.featType === 'class') return false;
-            if (featType && featType !== 'monster' && automation.featType === 'monster' && !weaponAsMonsterFeature) return false;
-            if (sourceType && automation.sourceType && automation.sourceType !== sourceType && !sourceType.startsWith(automation.sourceType + '-')) return false;
+            const isNamed = namesMonster(automation) || namesGranter(automation);
+            const forMonster = automation.sourceType.some(isMonster);
+            if (forMonster && !isNamed) return false;
+            if (hasGranter && automation.sourceType.length && !isNamed) return false;
+            const weaponAsFeature = type === 'weapon' && automation.type === 'feat' && isNamed;
+            if (type && type !== automation.type && !weaponAsFeature) return false;
+            if (automation.featType === 'class' && isMonsterFeature && !namesMonster(automation)) return false;
+            if (automation.featType === 'monster' && !forMonster && featType && featType !== 'monster') return false;
             return true;
         };
-        const isMonsterMatch = automation => !!monsterIdentifier && automation.monsterIdentifier === monsterIdentifier;
-        if (multiple) {
-            const results = [];
-            for (const automation of this.automations.values()) {
-                if (predicate(automation)) results.push(automation);
-            }
-            return results.some(isMonsterMatch) ? results.filter(isMonsterMatch) : results;
-        }
-        const matches = [...this.automations.values()].filter(predicate);
-        const candidates = matches.some(isMonsterMatch) ? matches.filter(isMonsterMatch) : matches;
-        return candidates.find(automation => !!automation.sourceType === !!sourceType) ?? candidates[0];
+        const getRank = automation => {
+            if (namesMonster(automation)) return 2;
+            if (namesGranter(automation)) return 1;
+            return automation.sourceType.length ? -1 : 0;
+        };
+        const matches = this.#getCandidates(identifier).filter(predicate).sort((a, b) => getRank(b) - getRank(a));
+        return multiple ? matches : matches[0];
     }
 
     /**
@@ -247,9 +257,13 @@ export class RegisteredAutomations {
      * @returns {Automation[][]}
      */
     getAmbiguousAutomations() {
-        const groups = Map.groupBy(this.automations.values(), ({source, rules, identifier, type, featType, monsterIdentifier, sourceType}) =>
-            [source, rules, identifier, type, ['class', 'monster'].includes(featType) ? featType : '', monsterIdentifier, sourceType].join('|'));
-        return [...groups.values()].filter(group => group.length > 1);
+        const entries = [...this.automations.values()].flatMap(automation => {
+            const {source, rules, identifier, type, featType, sourceType} = automation;
+            const key = [source, rules, identifier, type, ['class', 'monster'].includes(featType) ? featType : ''].join('|');
+            return (sourceType.length ? sourceType : ['']).map(sourceKey => ({key: key + '|' + sourceKey, automation}));
+        });
+        const groups = [...Map.groupBy(entries, ({key}) => key).values()].filter(group => group.length > 1).map(group => group.map(({automation}) => automation));
+        return [...new Map(groups.map(group => [group.map(({uuid}) => uuid).join('|'), group])).values()];
     }
 
     /**
@@ -257,6 +271,7 @@ export class RegisteredAutomations {
      * @param {AutomationData} data
      */
     registerAutomation(data) {
+        data = {...data, sourceType: itemUtils.normalizeSourceTypes(data)};
         const validationError = this.#automationsSchema.validate(data);
         if (validationError) {
             Logging.addRegistrationError(data, 'automation', validationError.asError());
@@ -269,7 +284,6 @@ export class RegisteredAutomations {
         const automation = new Automation(data.source, data.rules, data.identifier, data.uuid, data.version, {
             config: data.config,
             notes: data.notes,
-            monsterIdentifier: data.monsterIdentifier,
             scales: data.scales,
             type: data.type,
             featType: data.featType,
@@ -277,7 +291,7 @@ export class RegisteredAutomations {
             aliases: data.aliases
         });
         this.automations.set(data.uuid, automation);
-        this.#aliases = undefined;
+        this.#byIdentifier = undefined;
         this.sources.add(data.source);
         Logging.addEntry(Logging.DEBUG, 'Automation Registered: ' + data.identifier + ' from ' + data.source + ' with version ' + data.version);
         return true;
@@ -288,6 +302,7 @@ export class RegisteredAutomations {
      * @param {AutomationData[]} data
      */
     registerAutomations(data) {
+        data = data.map(automation => ({...automation, sourceType: itemUtils.normalizeSourceTypes(automation)}));
         const validationError = this.#multiAutomationsSchema.validate(data);
         if (validationError) {
             Logging.addRegistrationError(data, 'automation', validationError.asError());
@@ -307,11 +322,9 @@ export class RegisteredAutomations {
         if (value != undefined) return value;
         /** @type {Automation|undefined} */
         const automation = this.getAutomationByIdentifier(documentUtils.getIdentifier(document), {
+            ...itemUtils.getAutomationCriteria(document),
             rules: documentUtils.getRules(document),
-            source: documentUtils.getSource(document),
-            sourceType: itemUtils.getAdvancementSourceKey(document),
-            monsterIdentifier: documentUtils.getMonsterIdentifier(document),
-            featType: documentUtils.getMatchFeatType(document)
+            source: documentUtils.getSource(document)
         });
         return automation?.config?.[key]?.default;
     }
@@ -326,14 +339,12 @@ export class RegisteredAutomations {
      */
     getAutomationData(document, source, {documentType = document.documentName} = {}) {
         return {
+            ...itemUtils.getAutomationCriteria(document),
+            type: document.type,
             rules: documentUtils.getRules(document, {documentType}),
-            sourceType: itemUtils.getAdvancementSourceKey(document),
             aliases: document.flags?.cat?.automation?.aliases,
-            monsterIdentifier: document.flags?.cat?.automation?.monsterIdentifier,
             version: documentUtils.getVersion(document) || '0',
             uuid: document.uuid,
-            type: document.type,
-            featType: document.system?.type?.value,
             identifier: documentUtils.getIdentifier(document, {documentType}),
             source
         };
@@ -407,7 +418,7 @@ export class RegisteredAutomations {
         for (const [uuid, automation] of this.automations.entries()) {
             if (automation.source === source) this.automations.delete(uuid);
         }
-        this.#aliases = undefined;
+        this.#byIdentifier = undefined;
         if (this.automations.size !== initialSize) {
             this.sources.delete(source);
             Logging.addEntry(Logging.DEBUG, 'Unregistered all automations from source: ' + source);
@@ -420,14 +431,14 @@ export class RegisteredAutomations {
                 this.automations.delete(uuid);
             }
         }
-        this.#aliases = undefined;
+        this.#byIdentifier = undefined;
         if (this.automations.size !== initialSize) {
             Logging.addEntry(Logging.DEBUG, 'Unregistered automation: ' + identifier + ' from ' + source + ' (' + rules + ')');
         }
     }
     unregisterUuid(uuid) {
         if (this.automations.delete(uuid)) {
-            this.#aliases = undefined;
+            this.#byIdentifier = undefined;
             Logging.addEntry(Logging.DEBUG, 'Unregistered automation with uuid: ' + uuid);
         }
     }

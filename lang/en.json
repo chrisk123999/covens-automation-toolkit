@@ -93,11 +93,7 @@
             },
             "SourceType": {
                 "Label": "Granted By",
-                "Hint": "A key that represents the class, feat, race, etc. that granted this document, e.g. 'class:cleric'."
-            },
-            "MonsterIdentifier": {
-                "Label": "Monster Identifier",
-                "Hint": "The identifier of the only monster this automation applies to, e.g. 'dire-wolf'."
+                "Hint": "A comma separated list of the classes, feats, species or monsters this document comes from, e.g. 'class:cleric' or 'npc:dire-wolf'."
             },
             "Aliases": {
                 "Label": "Aliases",
