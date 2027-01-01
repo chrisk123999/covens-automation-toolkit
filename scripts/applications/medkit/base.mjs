@@ -50,8 +50,12 @@ export default class MedkitApp extends CatApp {
         this.#hydrateState();
     }
 
+    get #storedFlags() {
+        return this.#document._source?.flags?.cat ?? {};
+    }
+
     #hydrateState() {
-        this.#flags = foundry.utils.deepClone(this.#document.flags?.cat ?? {});
+        this.#flags = foundry.utils.deepClone(this.#storedFlags);
         this.#selectedSource = this.#document.flags ? (documentUtils.getSource(this.#document) ?? 'none') : 'none';
         this.#rulesValue = this.#document.system?.source?.rules ?? null;
         this.#statusesValue = this.#committedStatuses();
@@ -192,10 +196,9 @@ export default class MedkitApp extends CatApp {
     }
 
     get isDirty() {
-        const committedFlags = this.#document.flags?.cat ?? {};
         const committedSource = this.#document.flags ? (documentUtils.getSource(this.#document) ?? 'none') : 'none';
         const committedRules = this.#document.system?.source?.rules ?? null;
-        return !foundry.utils.equals(this.#flags, committedFlags)
+        return !foundry.utils.equals(this.#flags, this.#storedFlags)
             || this.#selectedSource !== committedSource
             || this.#rulesValue !== committedRules
             || !foundry.utils.equals(this.#statusesValue, this.#committedStatuses());
@@ -1137,7 +1140,7 @@ export default class MedkitApp extends CatApp {
         if (documentUtils.getVersion(this.#document) !== genericUtils.getProperty(this.#flags, 'automation.version')) return true;
         if (this.#rulesValue !== (this.#document.system?.source?.rules ?? null)) return true;
         if (this.#document.documentName !== 'Item') return false;
-        const committed = this.#document.flags.cat?.automation;
+        const committed = this.#storedFlags.automation;
         if (!foundry.utils.equals(itemUtils.normalizeSourceTypes(committed), itemUtils.normalizeSourceTypes(this.#flags.automation))) return true;
         return !foundry.utils.equals(committed?.aliases ?? [], this.#flags.automation?.aliases ?? []);
     }

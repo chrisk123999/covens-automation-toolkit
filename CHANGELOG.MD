@@ -13,6 +13,7 @@
 - CAT still finds an item without an identifier while an effect renames it.
 - CatKit windows no longer change size on the first click.
 - Mass apply no longer skips items with several sources when a scene has unlinked tokens of the same actor.
+- Saving an actor's CatKit no longer makes the resistances and immunities from its active effects permanent.
 ## API Update Notes:
 - `documentUtils.getEffectData` takes an options object. It can find an effect by `identifier` or build one from scratch.
 - `documentUtils.getEffectByIdentifier` can skip hidden effects with `excludeHidden`.
