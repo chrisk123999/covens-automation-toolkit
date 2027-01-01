@@ -51,7 +51,7 @@ function preCreateRegion(region, updates, options, userId) {
     regions.placed(region);
 }
 function preUpdateRegion(region, updates, options, userId) {
-    if (updates.elevation || updates.shapes) {
+    if ((updates.elevation || updates.shapes) && !options.cat?.antimagic) {
         const oldAnchor = regionUtils.getShapeAnchor(region.shapes[0]);
         genericUtils.setProperty(options, 'cat.oldLocation', {
             oldX: oldAnchor.x,

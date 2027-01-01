@@ -395,12 +395,8 @@ async function applyConditions(actor, conditions, {overlay = false} = {}) {
  * const slotKey = actorUtils.getEquivalentSpellSlotName(actor, 3, {canCast: true});
  */
 function getEquivalentSpellSlotName(actor, level, {canCast = false} = {}) {
-    if (!canCast) {
-        const entries = Object.entries(actor.system.spells).filter(i => i[1].level == level);
-        return (entries.find(i => i[1].value) ?? entries[0])?.[0];
-    } else {
-        return Object.entries(actor.system.spells)?.find(i => i[1].level >= level && i[1].value)?.[0];
-    }
+    if (!canCast) return getSpellSlotKey(actor, level);
+    return Object.entries(actor.system.spells)?.find(i => i[1].level >= level && i[1].value)?.[0];
 }
 
 /**
@@ -418,22 +414,25 @@ function getAvailableSpellSlots(actor, level) {
 }
 /**
  * Find the `system.spells` key for a slot level, including pact slots. A value that is already a key, such as `pact`,
- * is returned as is.
+ * is returned as is. Prefers a key with a slot left, then one the actor has slots for.
  * @param {foundry.documents.Actor} actor  Actor to read from.
  * @param {number|string} level            Spell level or slot key.
+ * @param {object} [options]               Additional options.
+ * @param {boolean} [options.spent]        Prefer a key with a spent slot instead. Defaults to false.
  * @returns {string|undefined}             Undefined when the actor has no spell slots or none of that level.
  * @example
- * actorUtils.getSpellSlotKey(actor, 2); // 'spell2'
+ * actorUtils.getSpellSlotKey(warlock, 3);
  */
-function getSpellSlotKey(actor, level) {
+function getSpellSlotKey(actor, level, {spent = false} = {}) {
     if (!actor.system.spells) return;
     if (actor.system.spells[level]) return level;
-    return Object.entries(actor.system.spells).find(i => i[1].level == level)?.[0];
+    const slots = Object.entries(actor.system.spells).filter(([, slot]) => slot.level == level).sort(([, a], [, b]) => (b.max > 0) - (a.max > 0));
+    return (slots.find(([, {value, max}]) => spent ? value < max : value > 0) ?? slots[0])?.[0];
 }
 
 /**
- * Spend spell slots of a level or slot key, resolved with {@link getSpellSlotKey}. The remaining count is clamped
- * between `0` and the slot maximum. Nothing is updated when the count would not change.
+ * Spend spell slots of a level or slot key, resolved with {@link getSpellSlotKey}. The remaining count never
+ * drops below `0` or rises above the slot maximum, and temporary slots above it are kept.
  * @param {Actor5e} actor                 Actor to update.
  * @param {number|string} level           Spell level or slot key, such as `2` or `pact`.
  * @param {object} [options]              Additional options.
@@ -443,10 +442,10 @@ function getSpellSlotKey(actor, level) {
  * await actorUtils.spendSpellSlots(actor, workflow.castData.castLevel);
  */
 async function spendSpellSlots(actor, level, {amount = 1} = {}) {
-    const key = getSpellSlotKey(actor, level);
+    const key = getSpellSlotKey(actor, level, {spent: amount < 0});
     if (!key) return;
     const slot = actor.system.spells[key];
-    const value = Math.clamp(slot.value - amount, 0, slot.max);
+    const value = Math.clamp(slot.value - amount, 0, Math.max(slot.value, slot.max));
     if (value === slot.value) return;
     return await documentUtils.update(actor, {['system.spells.' + key + '.value']: value});
 }

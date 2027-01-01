@@ -254,6 +254,7 @@ export default class CatCombobox extends foundry.applications.elements.Adoptable
         this.#clear.hidden = false;
         this.#updateFieldGlyph(match);
         this.#closePopover();
+        this.#input.blur();
         this.dispatchEvent(new Event('change', {bubbles: true}));
     }
 }

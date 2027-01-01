@@ -218,10 +218,11 @@ export class RegisteredAutomations {
      * @param {string} [options.featType]                   The item's `system.type.value`
      * @param {string|string[]} [options.sourceType]        Keys for what the item comes from, e.g. 'class:cleric' or 'npc:wolf'. Monster-specific automations never match without their monster's key
      * @param {string|string[]} [options.monsterIdentifier] Monster identifiers, added to `sourceType` as 'npc:<identifier>'
+     * @param {string[]} [options.actorClasses]             Keys of the actor's classes and subclasses. Automations for these come before those for other classes
      * @param {string[]} [options.excludeSources]           Which sources to exclude from consideration, if any
      * @returns {Automation[]|Automation|undefined}         The most specific automations come first
      */
-    getAutomationByIdentifier(identifier, {rules = 'all', source = 'all', multiple = false, type, featType, sourceType, monsterIdentifier, excludeSources = []} = {}) {
+    getAutomationByIdentifier(identifier, {rules = 'all', source = 'all', multiple = false, type, featType, sourceType, monsterIdentifier, actorClasses = [], excludeSources = []} = {}) {
         if (defaultIdentifier.test(identifier)) return multiple ? [] : undefined;
         const itemSources = itemUtils.normalizeSourceTypes({sourceType, monsterIdentifier});
         const isMonster = key => key.startsWith('npc:');
@@ -246,7 +247,8 @@ export class RegisteredAutomations {
         const getRank = automation => {
             if (namesMonster(automation)) return 2;
             if (namesGranter(automation)) return 1;
-            return automation.sourceType.length ? -1 : 0;
+            if (!automation.sourceType.length) return 0;
+            return automation.sourceType.some(key => actorClasses.includes(key)) ? -1 : -2;
         };
         const matches = this.#getCandidates(identifier).filter(predicate).sort((a, b) => getRank(b) - getRank(a));
         return multiple ? matches : matches[0];

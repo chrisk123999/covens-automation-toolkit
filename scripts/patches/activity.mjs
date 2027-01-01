@@ -119,6 +119,30 @@ function remapConsumptionTarget(wrapped, target) {
     }
     return remapped;
 }
+function getPayingPactSlot(target, config) {
+    if (target.type !== 'spellSlots') return;
+    const {pact, ...slots} = target.actor?.system.spells ?? {};
+    if (!pact?.max) return;
+    const level = Math.clamp(target.resolveLevel({config}), 1, Object.keys(CONFIG.DND5E.spellLevels).length - 1);
+    const {simplifiedCost} = target._resolveHintCost(config);
+    if (pact.level !== level || simplifiedCost <= 0 || pact.value < simplifiedCost || slots[`spell${level}`]?.value >= simplifiedCost) return;
+    return pact;
+}
+async function consume(wrapped, config, updates) {
+    const pact = getPayingPactSlot(this, config);
+    if (!pact) return await wrapped(config, updates);
+    const keyPath = 'system.spells.pact.value';
+    const {total} = await this.resolveCost({config, delta: {keyPath}, rolls: updates.rolls});
+    updates.actor[keyPath] = Math.max(0, pact.value - total);
+}
+function getConsumptionLabels(wrapped, config, options) {
+    const labels = wrapped(config, options);
+    const pact = getPayingPactSlot(this, config);
+    if (!pact) return labels;
+    const {cost, pluralRule} = this._resolveHintCost(config);
+    const slot = _loc(`DND5E.CONSUMPTION.Type.SpellSlot.${pluralRule}`, {level: CONFIG.DND5E.spellLevels[pact.level].toLowerCase()});
+    return {...labels, hint: _loc('DND5E.CONSUMPTION.Type.SpellSlots.PromptHintDecrease', {cost, slot, available: dnd5e.utils.formatNumber(pact.value)}), warn: false};
+}
 const patches = [
     {path: 'dnd5e.documents.activity.AttackActivity.prototype.availableAbilities', fn: availableAbilities,   wrapType: 'MIXED'},
     {path: 'dnd5e.dataModels.activity.SaveActivityData.prototype.ability',         fn: checkSaveAbility,     wrapType: 'OVERRIDE'},
@@ -126,7 +150,9 @@ const patches = [
     {path: 'dnd5e.documents.activity.SaveActivity.prototype.prepareFinalData',     fn: prepareFinalDataSave, wrapType: 'WRAPPER'},
     {path: 'dnd5e.dataModels.activity.AttackActivityData.prototype.getAttackData', fn: getAttackData,        wrapType: 'WRAPPER'},
     {path: 'dnd5e.documents.activity.CastActivity.prototype.use',                  fn: castUse,              wrapType: 'WRAPPER'},
-    {path: 'dnd5e.dataModels.activity.BaseActivityData.prototype._remapConsumptionTarget', fn: remapConsumptionTarget, wrapType: 'WRAPPER'}
+    {path: 'dnd5e.dataModels.activity.BaseActivityData.prototype._remapConsumptionTarget', fn: remapConsumptionTarget, wrapType: 'WRAPPER'},
+    {path: 'dnd5e.dataModels.activity.ConsumptionTargetData.prototype.consume',              fn: consume,              wrapType: 'MIXED'},
+    {path: 'dnd5e.dataModels.activity.ConsumptionTargetData.prototype.getConsumptionLabels', fn: getConsumptionLabels, wrapType: 'WRAPPER'}
 ];
 function patch(enabled) {
     if (enabled) {

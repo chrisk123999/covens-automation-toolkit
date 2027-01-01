@@ -32,6 +32,7 @@ const TROUBLESHOOTER = {
             'EnableWorkflow': {fix: true},
             'ConfigSettings.autoCEEffects': {fix: 'itempri'},
             'ConfigSettings.attackPerTarget': {fix: false},
+            'ConfigSettings.autoTarget': {expected: value => value !== 'none', fix: 'wallsBlockIgnoreDefeated'},
             'ConfigSettings.autoCheckHit': {expected: value => value !== 'none', fix: 'all'},
             'ConfigSettings.autoCheckSaves': {expected: value => value !== 'none', fix: 'all'},
             'ConfigSettings.autoRollDamage': {expected: value => ['onHit', 'always'].includes(value), fix: 'onHit'},
@@ -44,7 +45,7 @@ const TROUBLESHOOTER = {
             'ConfigSettings.addChatDamageButtons': {fix: 'none'},
             'ConfigSettings.savesBeforeDamage': {fix: false},
             'ConfigSettings.optionalRules.conditionRules': {fix: true, also: {optionalRulesEnabled: true}, label: 'midi-qol.ConditionRules.Name', skip: () => game.modules.get('automated-conditions-5e')?.active},
-            'ConfigSettings.optionalRules.incapacitated': {expected: value => value !== 'nothing', fix: 'warn', also: {optionalRulesEnabled: true}, label: 'midi-qol.Incapacitated.Name'}
+            'ConfigSettings.optionalRules.incapacitated': {expected: value => value && value !== 'nothing', fix: 'warn', also: {optionalRulesEnabled: true}, label: 'midi-qol.Incapacitated.Name'}
         },
         'core': {
             'permissions.QUERY_USER': {expected: roles => roles?.includes(CONST.USER_ROLES.PLAYER), fix: Object.values(CONST.USER_ROLES).filter(Boolean), label: CONST.USER_PERMISSIONS.QUERY_USER.label},

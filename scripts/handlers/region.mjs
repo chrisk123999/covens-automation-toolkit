@@ -134,9 +134,8 @@ async function runRegionActivity(sourceActivity, targets, castLevel, {times = 1,
     const existingIds = new Map(dependentEffects ? targets.filter(token => token.actor).map(token => [token, new Set(actorUtils.getEffects(token.actor).map(effect => effect.id))]) : []);
     for (let i = 0; i < times; i++) await workflowUtils.completeActivityUse(sourceActivity, targets, {atLevel: castLevel});
     if (!dependentEffects) return;
-    const itemUuid = sourceActivity.item.uuid;
     await Promise.all(Array.from(existingIds.entries()).map(async ([token, ids]) => {
-        const updates = actorUtils.getEffects(token.actor).filter(effect => !ids.has(effect.id) && (effectUtils.getOriginActivitySync(effect)?.item?.uuid === itemUuid || effect.origin?.startsWith(itemUuid))).map(effect => ({_id: effect.id, 'flags.cat.regionDependent': sourceActivity.uuid}));
+        const updates = actorUtils.getEffects(token.actor).filter(effect => !ids.has(effect.id) && effectUtils.isFromItem(effect, sourceActivity.item)).map(effect => ({_id: effect.id, 'flags.cat.regionDependent': sourceActivity.uuid}));
         if (updates.length) await documentUtils.updateEmbeddedDocuments(token.actor, 'ActiveEffect', updates);
     }));
 }

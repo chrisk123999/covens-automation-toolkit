@@ -207,7 +207,50 @@ function intersection(region, otherRegion) {
     if (!pathA?.length || !pathB?.length) return [];
     return combine(pathA, pathB, ClipperLib.ClipType.ctIntersection);
 }
+/**
+ * Whether a point lies in any of these regions. Elevation is ignored.
+ * @param {foundry.documents.RegionDocument[]} regions  Regions to test.
+ * @param {Point} point                                 Point in canvas pixels.
+ * @returns {boolean}
+ */
+function isInRegions(regions, point) {
+    return regions.some(region => region.polygonTree.testPoint(point));
+}
+/**
+ * Split a segment where it enters and leaves regions.
+ * @param {foundry.documents.RegionDocument[]} regions           Regions to split by.
+ * @param {number[]} coordinates                                 Segment as `[x1, y1, x2, y2]` in canvas pixels.
+ * @returns {{c: number[], suppressed: boolean}[]}               Pieces in order. The ones inside a region are suppressed.
+ */
+function splitSegment(regions, [x1, y1, x2, y2]) {
+    const a = {x: x1, y: y1}, b = {x: x2, y: y2};
+    const cuts = [0, 1];
+    for (const region of regions) {
+        for (const polygon of region.polygons) {
+            const points = polygon.points;
+            for (let i = 0; i < points.length; i += 2) {
+                const c = {x: points[i], y: points[i + 1]};
+                const d = {x: points[(i + 2) % points.length], y: points[(i + 3) % points.length]};
+                const hit = foundry.utils.lineSegmentIntersection(a, b, c, d);
+                if (hit && hit.t0 > 0 && hit.t0 < 1) cuts.push(hit.t0);
+            }
+        }
+    }
+    cuts.sort((m, n) => m - n);
+    const at = t => [Math.round(x1 + (x2 - x1) * t), Math.round(y1 + (y2 - y1) * t)];
+    const pieces = [];
+    for (let i = 0; i < cuts.length - 1; i++) {
+        if (cuts[i + 1] - cuts[i] < 1e-6) continue;
+        const suppressed = isInRegions(regions, {x: x1 + (x2 - x1) * (cuts[i] + cuts[i + 1]) / 2, y: y1 + (y2 - y1) * (cuts[i] + cuts[i + 1]) / 2});
+        const last = pieces.at(-1);
+        if (last && last.suppressed === suppressed) last.c = [last.c[0], last.c[1], ...at(cuts[i + 1])];
+        else pieces.push({c: [...at(cuts[i]), ...at(cuts[i + 1])], suppressed});
+    }
+    return pieces;
+}
 export default {
+    isInRegions,
+    splitSegment,
     trimPath,
     subtractShapes,
     pathBand,

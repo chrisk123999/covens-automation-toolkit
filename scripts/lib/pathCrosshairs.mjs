@@ -16,6 +16,7 @@ export class PathCrosshairs {
         this.flats = [];
         this.history = [];
         this.flat = false;
+        this.flatTurned = false;
         this.flatElevation = config.panels?.elevation ?? 0;
         this.mode = config.ring ? 'ring' : config.panels ? 'panels' : 'path';
         this.diameter = config.ring?.maxDiameter ?? 0;
@@ -36,14 +37,14 @@ export class PathCrosshairs {
      * @param {object} config Tool options.
      * @param {number} [config.maxLength] Longest total path in feet. Ignored for rings.
      * @param {boolean} [config.straight] Limit the path to one straight segment; the second click ends it.
-     * @param {{count: number, size: number, flat?: boolean, elevation?: number}} [config.panels] Build the wall from this many panels of this length in feet instead of a path. Each panel starts at the end of an earlier one, so the wall may branch.
+     * @param {{count: number, size: number, flat?: boolean, flatWidth?: number, elevation?: number}} [config.panels] Build the wall from this many panels of this length in feet instead of a path. Flat panels are square unless `flatWidth` gives their other side in feet. Each panel starts at the end of an earlier one, so the wall may branch.
      * @param {'allow'|'never'|'always'} [config.closed] Whether the path may, may not, or must be closed by clicking its first point.
      * @param {{maxDiameter: number, minDiameter?: number, step?: number, segments?: number}} [config.ring] Place a ring instead of drawing a path, sized in feet. The mouse wheel changes the diameter.
      * @param {boolean} [config.sides] Ask which side is active once the shape is done.
      * @param {number} [config.sideDepth] Depth of the side preview in feet.
      * @param {number} [config.color] Preview colour.
      * @param {{path: number, side: number}} [config.highlightTokens] Outline colours for visible tokens the path crosses and tokens inside the side band. Omit for no outlines.
-     * @param {Function} [config.summary] Receives the preview state `{mode, points, closed, side, sideShapes, crossed, inSide}` (points include the segment following the cursor) and returns a line of text for the help panel.
+     * @param {Function} [config.summary] Receives the preview state `{mode, points, closed, side, sideShapes, ring, crossed, inSide}` (points include the segment following the cursor) and returns a line of text for the help panel.
      * @param {Function} [config.isValid] Receives a point in canvas pixels; a falsy return blocks placing it.
      * @param {Function} [config.onValidity] Receives whether the pending point or ring is valid, each time the preview redraws.
      * @returns {Promise<{points?: {x: number, y: number}[], segments?: [{x: number, y: number}, {x: number, y: number}][], closed: boolean, side: 'left'|'right'|'inside'|'outside'|undefined, ring: {x: number, y: number, radius: number}|undefined}|null>} Null when cancelled.
@@ -54,7 +55,7 @@ export class PathCrosshairs {
         config = {closed: config.straight ? 'never' : 'allow', sides: true, sideDepth: 10, color: 0xff6400, ...config};
         config.maxLength = toUnits(config.maxLength);
         config.sideDepth = toUnits(config.sideDepth);
-        if (config.panels) config.panels = {...config.panels, size: toUnits(config.panels.size)};
+        if (config.panels) config.panels = {...config.panels, size: toUnits(config.panels.size), flatWidth: toUnits(config.panels.flatWidth ?? config.panels.size)};
         if (config.ring) config.ring = {...config.ring, maxDiameter: toUnits(config.ring.maxDiameter), minDiameter: toUnits(config.ring.minDiameter ?? 5), step: toUnits(config.ring.step ?? 5)};
         const tool = new PathCrosshairs(config);
         PathCrosshairs.active = tool;
@@ -108,7 +109,7 @@ export class PathCrosshairs {
         return this.segments.length + this.flats.length;
     }
     flatCorners(flat) {
-        return [{x: flat.x, y: flat.y}, {x: flat.x + flat.size, y: flat.y}, {x: flat.x, y: flat.y + flat.size}, {x: flat.x + flat.size, y: flat.y + flat.size}];
+        return [{x: flat.x, y: flat.y}, {x: flat.x + flat.width, y: flat.y}, {x: flat.x, y: flat.y + flat.height}, {x: flat.x + flat.width, y: flat.y + flat.height}];
     }
     panelEnds() {
         const ends = [...this.segments.flat(), ...this.flats.flatMap(flat => this.flatCorners(flat))];
@@ -116,14 +117,16 @@ export class PathCrosshairs {
     }
     pendingFlat() {
         const size = this.config.panels.size * this.pixels;
-        const corner = canvas.grid.getSnappedPoint({x: this.cursor.x - size / 2, y: this.cursor.y - size / 2}, {mode: CONST.GRID_SNAPPING_MODES.VERTEX});
-        return {x: corner.x, y: corner.y, size, elevation: this.flatElevation};
+        const flatWidth = this.config.panels.flatWidth * this.pixels;
+        const [width, height] = this.flatTurned ? [flatWidth, size] : [size, flatWidth];
+        const corner = canvas.grid.getSnappedPoint({x: this.cursor.x - width / 2, y: this.cursor.y - height / 2}, {mode: CONST.GRID_SNAPPING_MODES.VERTEX});
+        return {x: corner.x, y: corner.y, size, width, height, elevation: this.flatElevation};
     }
     touches(flat) {
         if (!this.panelCount()) return true;
-        const area = new PIXI.Rectangle(flat.x - 1, flat.y - 1, flat.size + 2, flat.size + 2);
+        const area = new PIXI.Rectangle(flat.x - 1, flat.y - 1, flat.width + 2, flat.height + 2);
         if (this.segments.some(([a, b]) => area.contains(a.x, a.y) || area.contains(b.x, b.y) || area.lineSegmentIntersects(a, b))) return true;
-        return this.flats.some(other => area.intersects(new PIXI.Rectangle(other.x, other.y, other.size, other.size)));
+        return this.flats.some(other => area.intersects(new PIXI.Rectangle(other.x, other.y, other.width, other.height)));
     }
     hasSegment([start, end]) {
         const same = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 1;
@@ -168,7 +171,7 @@ export class PathCrosshairs {
     addPanel() {
         if (this.flat) {
             const flat = this.pendingFlat();
-            if (this.flats.some(other => other.x === flat.x && other.y === flat.y && other.elevation === flat.elevation)) return;
+            if (this.flats.some(other => other.x === flat.x && other.y === flat.y && other.width === flat.width && other.elevation === flat.elevation)) return;
             if (!this.touches(flat)) return genericUtils.notify('CAT.Crosshairs.PanelNotConnected', {type: 'warn'});
             this.flats.push(flat);
             this.history.push('flat');
@@ -227,6 +230,9 @@ export class PathCrosshairs {
         if (this.config.closed === 'never' || this.points.length < 3) return false;
         return !this.config.maxLength || this.usedLength([...this.points, this.points[0]]) <= this.config.maxLength + 0.01;
     }
+    ringData() {
+        return {x: this.cursor.x, y: this.cursor.y, radius: this.diameter / 2 * this.pixels};
+    }
     ringPoints() {
         const segments = this.config.ring.segments ?? 24;
         const radius = this.diameter / 2 * this.pixels;
@@ -261,7 +267,7 @@ export class PathCrosshairs {
         if (this.mode === 'panels') return this.addPanel();
         if (this.mode === 'ring') {
             this.points = this.ringPoints();
-            this.ring = {x: this.cursor.x, y: this.cursor.y, radius: this.diameter / 2 * this.pixels};
+            this.ring = this.ringData();
             this.closed = true;
             return this.toSides();
         }
@@ -305,6 +311,9 @@ export class PathCrosshairs {
         }
         this.finish(null);
     }
+    canTurn() {
+        return this.flat && !this.flatTurned && this.config.panels.flatWidth !== this.config.panels.size;
+    }
     onWheel(event) {
         if (this.mode === 'panels' && this.flat) {
             event.preventDefault();
@@ -325,7 +334,9 @@ export class PathCrosshairs {
         else if (event.key === 'Enter' && this.mode === 'path' && this.points.length > 1) action = () => this.endPath();
         else if (event.key === 'Enter' && this.mode === 'panels' && this.panelCount()) action = () => this.done();
         else if (event.key.toLowerCase() === 'f' && this.mode === 'panels' && this.config.panels.flat) action = () => {
-            this.flat = !this.flat;
+            const turn = this.canTurn();
+            this.flat = turn || !this.flat;
+            this.flatTurned = turn;
             this.refresh();
         };
         if (!action) return;
@@ -371,10 +382,10 @@ export class PathCrosshairs {
     refreshPanels() {
         const {graphics, color, width} = this.startRefresh();
         const pending = this.pendingPanel();
-        this.flats.forEach(flat => graphics.lineStyle(width / 2, color, 0.9).beginFill(color, 0.3).drawRect(flat.x, flat.y, flat.size, flat.size).endFill());
+        this.flats.forEach(flat => graphics.lineStyle(width / 2, color, 0.9).beginFill(color, 0.3).drawRect(flat.x, flat.y, flat.width, flat.height).endFill());
         if (this.flat) {
             const flat = this.pendingFlat();
-            graphics.lineStyle(width / 2, this.touches(flat) ? color : 0xff0000, 0.6).beginFill(color, 0.15).drawRect(flat.x, flat.y, flat.size, flat.size).endFill();
+            graphics.lineStyle(width / 2, this.touches(flat) ? color : 0xff0000, 0.6).beginFill(color, 0.15).drawRect(flat.x, flat.y, flat.width, flat.height).endFill();
         }
         graphics.lineStyle(width, color, 0.9);
         this.segments.forEach(([a, b]) => graphics.moveTo(a.x, a.y).lineTo(b.x, b.y));
@@ -436,8 +447,8 @@ export class PathCrosshairs {
     }
     previewState(points, next, sideShapes) {
         let state;
-        if (this.mode === 'ring') state = {mode: this.mode, points, closed: true};
-        else if (this.mode === 'side') state = {mode: this.mode, points, closed: this.closed, side: this.side, sideShapes};
+        if (this.mode === 'ring') state = {mode: this.mode, points, closed: true, ring: this.ringData()};
+        else if (this.mode === 'side') state = {mode: this.mode, points, closed: this.closed, side: this.side, sideShapes, ring: this.ring};
         else state = {mode: this.mode, points: points.length ? [...points, next] : [], closed: false};
         state.crossed = state.points.length > 1 ? regionUtils.tokensOnPath(canvas.scene, state, {visibleOnly: true}) : [];
         const crossed = new Set(state.crossed);
@@ -462,7 +473,7 @@ export class PathCrosshairs {
         const lines = {
             path: [['Click', usedUp ? 'Finish' : (this.config.straight && this.points.length ? 'PlaceEnd' : 'AddPoint')], ...(usedUp ? [] : [['Shift', 'Free']]), ['RightClick', 'Undo'], ...(this.canClose() ? [['FirstPoint', 'Close']] : []), ...(!usedUp && this.points.length > 1 ? [['LastPoint', 'Finish']] : []), ['Esc', 'Cancel']],
             ring: [['Scroll', 'Resize'], ['Click', 'PlaceRing'], ['Esc', 'Cancel']],
-            panels: [['Click', this.flat ? 'AddFlat' : (this.panelStart || this.flats.length ? 'AddPanel' : 'StartPanels')], ...(this.flat ? [['Scroll', 'FlatHeight']] : [['Shift', 'FreeAngle']]), ...(this.config.panels?.flat ? [['F', 'ToggleFlat']] : []), ['RightClick', 'UndoPanel'], ...(this.panelCount() ? [['Enter', 'FinishPanels']] : []), ['Esc', 'Cancel']],
+            panels: [['Click', this.flat ? 'AddFlat' : (this.panelStart || this.flats.length ? 'AddPanel' : 'StartPanels')], ...(this.flat ? [['Scroll', 'FlatHeight']] : [['Shift', 'FreeAngle']]), ...(this.config.panels?.flat ? [['F', this.canTurn() ? 'TurnFlat' : 'ToggleFlat']] : []), ['RightClick', 'UndoPanel'], ...(this.panelCount() ? [['Enter', 'FinishPanels']] : []), ['Esc', 'Cancel']],
             side: [['Move', 'ChooseSide'], ['Click', 'Confirm'], ['RightClick', 'Back'], ['Esc', 'Cancel']]
         }[this.mode];
         let notice = '';

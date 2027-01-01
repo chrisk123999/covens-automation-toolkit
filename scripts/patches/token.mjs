@@ -1,5 +1,5 @@
 import {Logging} from '../lib/_module.mjs';
-import {actorUtils, tokenUtils} from '../utilities/_module.mjs';
+import {actorUtils, regionUtils, tokenUtils} from '../utilities/_module.mjs';
 /**
  * Whether moving this token drags a grappled creature at extra cost.
  * `flags.cat.grappleDrag.freeSizeOffset` waives it for creatures up to that many sizes larger than the mover.
@@ -29,13 +29,36 @@ function getMovementCostFunction(wrapped, options) {
         return cost + distance;
     };
 }
+/**
+ * Whether this token's whole space is inside an area of antimagic that moves along with it.
+ * @param {foundry.documents.TokenDocument} token Token moving.
+ * @returns {boolean}
+ */
+function carriesAntimagic(token) {
+    const {x, y, width, height} = token.object.bounds;
+    const corners = [{x: x + 1, y: y + 1}, {x: x + width - 1, y: y + 1}, {x: x + 1, y: y + height - 1}, {x: x + width - 1, y: y + height - 1}];
+    return Array.from(token.attachments.regions).some(region => regionUtils.isAntimagic(region) && corners.every(point => region.polygonTree.testPoint(point)));
+}
+function constrainMovementPath(wrapped, ...args) {
+    if (!carriesAntimagic(this.document)) return wrapped(...args);
+    const edges = this.document.parent.walls.filter(wall => wall.edge && regionUtils.isMagical(fromUuidSync(wall.flags.cat?.pathRegion ?? '', {strict: false}))).map(wall => wall.edge);
+    const moves = edges.map(edge => edge.move);
+    edges.forEach(edge => edge.move = CONST.WALL_MOVEMENT_TYPES.NONE);
+    try {
+        return wrapped(...args);
+    } finally {
+        edges.forEach((edge, i) => edge.move = moves[i]);
+    }
+}
+const patches = [
+    {path: 'foundry.canvas.placeables.Token.prototype._getMovementCostFunction', fn: getMovementCostFunction},
+    {path: 'foundry.canvas.placeables.Token.prototype.constrainMovementPath', fn: constrainMovementPath}
+];
 function patch(enabled) {
-    if (enabled) {
-        Logging.addEntry(Logging.DEBUG, 'Patching: foundry.canvas.placeables.Token.prototype._getMovementCostFunction', {force: true});
-        libWrapper.register('cat', 'foundry.canvas.placeables.Token.prototype._getMovementCostFunction', getMovementCostFunction, 'WRAPPER');
-    } else {
-        Logging.addEntry(Logging.DEBUG, 'Unpatching: foundry.canvas.placeables.Token.prototype._getMovementCostFunction');
-        libWrapper.unregister('cat', 'foundry.canvas.placeables.Token.prototype._getMovementCostFunction');
+    for (const {path, fn} of patches) {
+        Logging.addEntry(Logging.DEBUG, (enabled ? 'Patching: ' : 'Unpatching: ') + path, {force: enabled});
+        if (enabled) libWrapper.register('cat', path, fn, 'WRAPPER');
+        else libWrapper.unregister('cat', path);
     }
 }
 export default {

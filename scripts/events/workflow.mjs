@@ -114,13 +114,13 @@ async function checkHitTarget(context) {
     context.isFumble = context.workflow.isFumble;
 }
 function hitsChecked(workflow) {
+    regionAttacks.hitsChecked(workflow);
     const acAttributions = workflowUtils.getWorkflowProperty(workflow, 'acAttributions');
     for (const [uuid, attributions] of foundry.utils.objectEntries(acAttributions))
         if (attributions?.length) workflow.hitDisplayData[uuid]?.acIcons.push(...attributions);
 }
 async function attackRollComplete(workflow) {
     const hadHits = workflow.hitTargets.count > 0;
-    regionAttacks.complete(workflow);
     await new Events.WorkflowEvent(constants.workflowPasses.attackRollComplete, workflow).run();
     await weapon.attackRollComplete(workflow);
     await effects.specialDuration(workflow, 'attack');

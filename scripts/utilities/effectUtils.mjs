@@ -216,6 +216,17 @@ function isFromActor(effect, sourceActor) {
     return !!originActor && originActor.uuid === sourceActor.uuid;
 }
 /**
+ * Whether an effect came from an item, resolved from the effect's origin activity or its `origin`.
+ * @param {ActiveEffect} effect            Effect to check.
+ * @param {foundry.documents.Item} item    Item that must have applied it.
+ * @returns {boolean}
+ * @example
+ * const applied = actorUtils.getEffects(target.actor).filter(effect => effectUtils.isFromItem(effect, spell));
+ */
+function isFromItem(effect, item) {
+    return getOriginActivitySync(effect)?.item?.uuid === item.uuid || !!effect.origin?.startsWith(item.uuid);
+}
+/**
  * Every effect with this identifier on the actors of the scene's tokens. Effects on their items are not searched.
  * @param {Scene} scene                                 Scene to search.
  * @param {string} identifier                           Effect identifier to match.
@@ -325,7 +336,7 @@ function durationToSeconds({value, units} = {}) {
 async function applyNoReactions(actor, {origin, duration, specialDuration} = {}) {
     const source = await fromUuid(constants.noReactionsEffect);
     if (!source) return;
-    const effectData = genericUtils.mergeObject(source.toObject(), {origin, _stats: {compendiumSource: constants.noReactionsEffect}});
+    const effectData = genericUtils.mergeObject(source.toObject(), {origin, showIcon: CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS, _stats: {compendiumSource: constants.noReactionsEffect}});
     if (duration) effectData.duration = duration;
     return (await createEffects(actor, [effectData], {specialDuration}))?.[0];
 }
@@ -342,6 +353,7 @@ export default {
     endConcentration,
     getActor,
     isFromActor,
+    isFromItem,
     getSceneEffects,
     resetDuration,
     getImageConfig,

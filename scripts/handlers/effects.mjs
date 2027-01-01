@@ -147,14 +147,11 @@ async function specialDurationRemovedConditions(effect) {
     }));
 }
 async function specialDurationEquipment(item, {removed} = {}) {
-    let equipmentTypes = Object.keys(CONFIG.DND5E.armorTypes);
-    if (removed) equipmentTypes = equipmentTypes.map(i => i + 'Removed');
+    const type = item.system.type?.value;
+    if (!(type in CONFIG.DND5E.armorTypes)) return;
+    const specialDuration = removed ? type + 'Removed' : type;
     await Promise.all(actorUtils.getEffects(item.actor, {includeItemEffects: true}).map(async effect => {
-        let specialDurations = effect.flags.cat?.specialDuration;
-        if (!specialDurations) return;
-        specialDurations = specialDurations.filter(j => equipmentTypes.includes(j));
-        if (!specialDurations.length) return;
-        if (specialDurations.includes(item.system.type?.value)) await documentUtils.deleteDocument(effect, expiry());
+        if (effect.flags.cat?.specialDuration?.includes(specialDuration)) await documentUtils.deleteDocument(effect, expiry());
     }));
 }
 async function refreshDisableConditions(actor, {token} = {}) {

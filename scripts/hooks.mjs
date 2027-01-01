@@ -4,12 +4,16 @@ import {animationModules, dae, ddbi, macroautocomplete, tidy5e, vae} from './int
 import {constants, Events} from './lib/_module.mjs';
 import {legendaryActions} from './mechanics/_module.mjs';
 import {dialogUtils, queryUtils} from './utilities/_module.mjs';
+function gmOnly(callback) {
+    return (...args) => queryUtils.isTheGM() ? callback(...args) : undefined;
+}
 export function readyHooks() {
     // Handlers
     Hooks.on(constants.miscHookNames.itemUseActivitySelect, activities.hiddenActivities);
     Hooks.on('dnd5e.determineOccupiedGridSpaceDifficult', effects.difficultTerrain);
     Hooks.on('dnd5e.determineOccupiedGridSpaceBlocking', effects.creatureBlocking);
     Hooks.on(constants.miscHookNames.preUseActivity, summon.preUseActivity);
+    Hooks.on(constants.miscHookNames.postUseActivity, activities.setConsumedHitDice);
     Hooks.on('dnd5e.preSummon', summon.preSummon);
     Hooks.on(constants.workflowHookNames.rollFinished, summon.rollFinished);
     Hooks.on('deleteActiveEffect', summon.deleteActiveEffect);
@@ -101,14 +105,15 @@ export function readyHooks() {
     Hooks.on(constants.itemHookNames.preCreateItem, events.itemEvents.preCreateItem);
     Hooks.once(constants.auraHookNames.catReady, troubleshooter.resumeRecording);
     Hooks.on(constants.combatHookNames.preUpdateCombat, legendaryActions.preUpdateCombat);
-    if (queryUtils.isTheGM()) {
+    Hooks.on(constants.combatHookNames.preUpdateCombat, events.combatEvents.preUpdateCombat);
+    if (game.user.isGM) {
         // Combat Events
-        Hooks.on(constants.combatHookNames.preUpdateCombat, events.combatEvents.preUpdateCombat);
-        Hooks.on(constants.combatHookNames.deleteCombat, events.combatEvents.deleteCombat);
+        Hooks.on(constants.combatHookNames.deleteCombat, gmOnly(events.combatEvents.deleteCombat));
         Hooks.on(constants.combatHookNames.updateCombatant, events.combatEvents.updateCombatant);
         Hooks.once(constants.auraHookNames.catReady, events.auraEvents.catReady);
-        Hooks.once(constants.auraHookNames.catReady, troubleshooter.startup);
-        Hooks.once(constants.auraHookNames.catReady, updates.startup);
+        Hooks.once(constants.auraHookNames.catReady, gmOnly(troubleshooter.startup));
+        Hooks.once(constants.auraHookNames.catReady, gmOnly(updates.startup));
+        Hooks.on('userConnected', events.auraEvents.userConnected);
         Hooks.on(constants.auraHookNames.canvasReady, events.auraEvents.canvasReady);
         ['createRegion', 'updateRegion', 'deleteRegion'].forEach(hook => Hooks.on(hook, antimagic.regionChanged));
         ['createRegionBehavior', 'updateRegionBehavior', 'deleteRegionBehavior'].forEach(hook => Hooks.on(hook, antimagic.behaviorChanged));

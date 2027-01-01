@@ -792,16 +792,20 @@ async function selectScaling(activity, title, content, {userId = game.user.id} =
     const defaults = activityUtils.getDefaultConsumption(activity);
     const consume = {spellSlot: defaults.spellSlot, resources: [...defaults.resources]};
     const costs = activity.consumption.targets.map((target, index) => ({target, index})).filter(({target}) => !target.hasZeroCost({scaling: 0}));
-    const getCostHints = (target, {scaling}) => [{label: target.getConsumptionLabels({scaling}, {consumed: true}).hint}];
+    const getCostHints = ({scaling}) => {
+        const targets = activityUtils.getScaledTargets(activity, scaling);
+        return costs.map(({index}) => [{label: targets[index].getConsumptionLabels({scaling}, {consumed: true}).hint}]);
+    };
     const updateDisabled = (getInputById, tileGroup) => {
+        if (!isSlot) return;
         const updated = activityUtils.getScalingOptions(activity, {consume});
         options.forEach((option, index) => {
-            option.disabled = isSlot && updated[index].disabled;
+            option.disabled = updated[index].disabled;
             const tile = tileGroup !== undefined && getInputById(`g${tileGroup}i${index}`);
             if (tile) tile.disabled = option.disabled;
         });
     };
-    const getToggles = ({onchange, hintOption}) => [
+    const getToggles = ({onchange, hints}) => [
         ...(defaults.spellSlot ? [{label: 'DND5E.SpellCastConsume', name: 'consume.spellSlot', options: {
             isChecked: true,
             onchange: context => {
@@ -809,10 +813,10 @@ async function selectScaling(activity, title, content, {userId = game.user.id} =
                 return onchange(context);
             }
         }}] : []),
-        ...costs.map(({target, index}) => ({
+        ...costs.map(({target, index}, position) => ({
             label: target.getConsumptionLabels({scaling: 0}, {consumed: true}).label,
             name: `consume.resources.${index}`,
-            hints: hintOption ? getCostHints(target, hintOption) : undefined,
+            hints: hints?.[position],
             options: {
                 isChecked: defaults.resources.includes(index),
                 onchange: context => {
@@ -866,7 +870,7 @@ async function selectScaling(activity, title, content, {userId = game.user.id} =
         const option = getOption(slider.value);
         slider.hints = getHints(option);
         slider.blockConfirm = option.disabled;
-        if (hasCostHints) costs.forEach(({target}, index) => getInputById(`g${toggleGroup}i${index + Number(defaults.spellSlot)}`).hints = getCostHints(target, option));
+        if (hasCostHints) getCostHints(option).forEach((hints, position) => getInputById(`g${toggleGroup}i${position + Number(defaults.spellSlot)}`).hints = hints);
         return true;
     };
     const inputs = [['slider', [{
@@ -888,7 +892,7 @@ async function selectScaling(activity, title, content, {userId = game.user.id} =
             options: {tooltip: option.hint, disabled: option.disabled}
         }))]);
     }
-    inputs.push(['checkbox', getToggles({onchange: refresh, hintOption: hasCostHints ? enabled[0] : undefined}), {displayAsRows: true}]);
+    inputs.push(['checkbox', getToggles({onchange: refresh, hints: hasCostHints ? getCostHints(enabled[0]) : undefined}), {displayAsRows: true}]);
     const result = await runDialog(userId, title, header, inputs, 'okCancel', {width: 400});
     return result?.buttons ? getResult(getOption(result.buttons === true ? result.scaling : result.buttons), result) : false;
 }

@@ -466,6 +466,13 @@ function rebuild() {
     game.scenes.forEach(scene => buildIndex(scene));
     return reconcile();
 }
+function release() {
+    if (!state.ready) return;
+    state.ready = false;
+    state.scenes.clear();
+    state.dirty.clear();
+    state.diffs.clear();
+}
 function viewScene(scene) {
     const scenes = new Set([state.canvasScene, scene].filter(isWorldScene));
     state.canvasScene = scene;
@@ -610,7 +617,9 @@ function membershipTriggers(diffs) {
     });
 }
 async function turnEvent(token, event, {combat, round, combatantId} = {}) {
-    if (!queryUtils.isTheGM() || !state.ready || !token?.parent) return;
+    if (!token?.parent) return;
+    if (!queryUtils.isTheGM()) return await queryUtils.query('auraTurnEvent', queryUtils.gmUser(), {tokenUuid: token.uuid, event, combatId: combat?.id, round, combatantId}, 300000);
+    if (!state.ready) return;
     const index = ensureIndex(token.parent);
     const members = index?.membership.get(token.id);
     if (!members) return;
@@ -678,6 +687,7 @@ export default {
     getCombatScenes,
     runFilter,
     rebuild,
+    release,
     reconcile,
     isReady,
     isWorldScene,

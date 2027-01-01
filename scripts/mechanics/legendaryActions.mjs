@@ -41,7 +41,7 @@ async function selectTargets(item, userId) {
     const nearby = tokenUtils.findNearby(token, range, {disposition: hostile ? 'enemy' : 'all', includeIncapacitated: false});
     if (nearby.length < 2) return nearby;
     const selection = await dialogUtils.selectTargetDialog(_loc('CAT.LegendaryActions.Title'), _loc('CAT.LegendaryActions.Target', {item: item.name, actor: item.actor.name}), nearby, {userId});
-    return selection?.[0] ? [selection[0]] : undefined;
+    return selection?.result ? [selection.result] : undefined;
 }
 async function prompt(combat, actors, state) {
     await documentUtils.setFlag(combat, 'cat', 'legendaryActions', {...state, prompted: true});

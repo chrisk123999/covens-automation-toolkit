@@ -99,9 +99,15 @@ function markHiddenActivities(app, element) {
     });
     observer.observe(element, {childList: true, characterData: true, subtree: true});
 }
+function setConsumedHitDice(activity, usageConfig, {message}) {
+    const deltas = message?.system?.deltas ?? message?.data?.system?.deltas;
+    const consumed = activity.createConsumedFlag(activity.actor, deltas);
+    if (consumed) activity.item.updateSource({'flags.dnd5e.consumed': consumed});
+}
 export default {
     hiddenActivities,
     markHiddenActivities,
     tidyActivitiesForPlay,
-    tidyHideFromPlayers
+    tidyHideFromPlayers,
+    setConsumedHitDice
 };

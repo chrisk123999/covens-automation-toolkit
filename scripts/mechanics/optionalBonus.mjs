@@ -177,7 +177,8 @@ class BonusSession {
 }
 
 function getSession(workflow) {
-    return workflowUtils.getWorkflowProperty(workflow, 'optionalBonusSession');
+    const session = workflowUtils.getWorkflowProperty(workflow, 'optionalBonusSession');
+    return session instanceof BonusSession ? session : undefined;
 }
 
 function getAttackOutcome(workflow) {

@@ -1,8 +1,16 @@
 import {Auras, constants} from '../lib/_module.mjs';
+import {queryUtils} from '../utilities/_module.mjs';
+let started = false;
 function whenReady(callback) {
-    return (...args) => Auras.isReady() ? callback(...args) : undefined;
+    return (...args) => {
+        if (!started) return;
+        if (!queryUtils.isTheGM()) return Auras.release();
+        if (!Auras.isReady()) return Auras.rebuild();
+        return callback(...args);
+    };
 }
 function catReady() {
+    started = true;
     return Auras.rebuild();
 }
 function canvasReady(board) {
@@ -59,6 +67,7 @@ function deleteActor(actor) {
 }
 export default {
     catReady,
+    userConnected: whenReady(() => {}),
     canvasReady: whenReady(canvasReady),
     createScene: whenReady(createScene),
     deleteScene: whenReady(deleteScene),

@@ -238,6 +238,28 @@ function getRegionMovementTokens(region, locationData) {
     return results;
 }
 /**
+ * A region's shapes without the holes an area of antimagic cut into it.
+ * @param {foundry.documents.RegionDocument} region  Region to read.
+ * @returns {object[]}                               Shape source data.
+ * @example
+ * const shapes = regionUtils.getUncutShapes(region);
+ */
+function getUncutShapes(region) {
+    const shapes = region.toObject().shapes;
+    for (let holes = region.flags.cat?.antimagicHoles ?? 0; holes > 0 && shapes.at(-1)?.hole; holes--) shapes.pop();
+    return shapes;
+}
+/**
+ * A region's bounds without the holes an area of antimagic cut into it.
+ * @param {foundry.documents.RegionDocument} region  Region to read.
+ * @returns {PIXI.Rectangle}                         Bounds in canvas pixels.
+ * @example
+ * const {x, y, width, height} = regionUtils.getUncutBounds(region);
+ */
+function getUncutBounds(region) {
+    return (region.flags.cat?.antimagicHoles ? region.clone({shapes: getUncutShapes(region)}) : region).bounds;
+}
+/**
  * The circle this region covers. A region reshaped by {@link spreadAroundCorners} returns its original circle. Any
  * other region returns the center of its bounds with half the longer side as the radius.
  * @param {foundry.documents.RegionDocument} region   Region to read.
@@ -249,7 +271,7 @@ function getRegionMovementTokens(region, locationData) {
 function getArea(region) {
     const spread = region.flags.cat?.spreadAroundCorners;
     if (spread) return spread;
-    const {center, width, height} = region.bounds;
+    const {center, width, height} = getUncutBounds(region);
     return {x: center.x, y: center.y, radius: Math.max(width, height) / 2};
 }
 /**
@@ -375,7 +397,7 @@ async function createPathRegions(scene, path, {thickness, height, regionData = {
     if (typeof walls === 'string') walls = wallPresets[walls];
     const flags = foundry.utils.mergeObject(regionData.flags ?? {}, {cat: {path, pathThickness: thickness, pathWalls: walls ?? null, pathSectionLength: sectionLength ?? null}}, {inplace: false});
     const data = [{...regionData, flags, shapes: regionShapes.pathBand(path, thickness * pixels)}];
-    if (sideData && path.side && path.points) data.push({...sideData, shapes: regionShapes.sideBand(path.points, path.closed, path.side, sideDepth * pixels, {gap: thickness * pixels})});
+    if (sideData && path.side && path.points) data.push({...sideData, flags: foundry.utils.mergeObject(sideData.flags ?? {}, {cat: {pathSide: true}}, {inplace: false}), shapes: regionShapes.sideBand(path.points, path.closed, path.side, sideDepth * pixels, {gap: thickness * pixels})});
     const created = await documentUtils.createEmbeddedDocuments(scene, 'Region', data, {cat: {pathRegion: true}}) ?? [];
     const region = created.find(document => document.flags.cat?.pathThickness !== undefined);
     const side = created.find(document => document !== region);
@@ -384,7 +406,7 @@ async function createPathRegions(scene, path, {thickness, height, regionData = {
         name: regionData.name,
         color: regionData.color,
         elevation: {bottom: flat.elevation, top: flat.elevation},
-        shapes: [{type: 'rectangle', x: flat.x, y: flat.y, width: flat.size, height: flat.size}],
+        shapes: [{type: 'rectangle', x: flat.x, y: flat.y, width: flat.width, height: flat.height}],
         behaviors: [{type: 'defineSurface', name: regionData.name, system: {placement: 'both', move: walls?.move !== CONST.WALL_MOVEMENT_TYPES.NONE, sight: walls?.sight !== CONST.EDGE_SENSE_TYPES.NONE, light: walls?.light !== CONST.EDGE_SENSE_TYPES.NONE, sound: walls?.sound !== CONST.EDGE_SENSE_TYPES.NONE}}],
         flags: {cat: {flatPanel: flat, pathRegion: region.uuid}}
     }))) ?? [] : [];
@@ -402,13 +424,22 @@ async function createPathRegions(scene, path, {thickness, height, regionData = {
  * @returns {Promise<foundry.documents.WallDocument[]>}
  */
 function createPathWalls(region, path) {
-    const {pathWalls, pathSectionLength} = region.flags.cat;
-    const pixels = region.parent.dimensions.distancePixels;
-    return documentUtils.createEmbeddedDocuments(region.parent, 'Wall', splitSegments(regionShapes.pathSegments(path), pathSectionLength && pathSectionLength * pixels).map(([a, b]) => ({
+    const {pathWalls} = region.flags.cat;
+    return documentUtils.createEmbeddedDocuments(region.parent, 'Wall', getPathSections(region, path).map(([a, b]) => ({
         ...pathWalls,
         c: [a.x, a.y, b.x, b.y],
         flags: {...pathWalls.flags, cat: {...pathWalls.flags?.cat, pathRegion: region.uuid}}
     })));
+}
+/**
+ * A path's segments, split into the region's configured section length.
+ * @param {foundry.documents.RegionDocument} region  Path region.
+ * @param {WallPath} path                            Path to split.
+ * @returns {Point[][]}
+ */
+function getPathSections(region, path) {
+    const {pathSectionLength} = region.flags.cat;
+    return splitSegments(regionShapes.pathSegments(path), pathSectionLength && pathSectionLength * region.parent.dimensions.distancePixels);
 }
 /**
  * Walls belonging to a path region.
@@ -417,6 +448,35 @@ function createPathWalls(region, path) {
  */
 function getPathWalls(region) {
     return region.parent.walls.filter(wall => wall.flags.cat?.pathRegion === region.uuid);
+}
+/**
+ * The part of a path region's path that is still standing, for drawing it. Broken panels and the parts an area of
+ * antimagic suppresses are left out.
+ * @param {foundry.documents.RegionDocument} region  Path region.
+ * @returns {WallPath|{segments: Point[][], ring?: object}}
+ *                                                   The whole path, or only the segments still standing, in order.
+ * @example
+ * await animation.macros.reshape(region, {...options, path: regionUtils.getStandingPath(region)});
+ */
+function getStandingPath(region) {
+    const {path, pathWalls} = region.flags.cat;
+    const drawn = regionShapes.pathSegments(path);
+    let sections = drawn;
+    let pieces;
+    if (pathWalls === null) {
+        const fields = isMagical(region) ? region.parent.regions.filter(isAntimagic) : [];
+        pieces = drawn.flatMap(([a, b]) => regionShapes.splitSegment(fields, [a.x, a.y, b.x, b.y]));
+    } else {
+        sections = getPathSections(region, path);
+        pieces = getPathWalls(region).map(({c, flags}) => ({c, split: !!flags.cat.antimagicSplit, suppressed: flags.cat.antimagicSplit?.suppressed}));
+    }
+    if (pieces.length >= sections.length && !pieces.some(piece => piece.split || piece.suppressed)) return path;
+    const position = ([a, b]) => {
+        const nearest = regionShapes.nearestSegment({x: (a.x + b.x) / 2, y: (a.y + b.y) / 2}, drawn);
+        return drawn.findIndex(([start]) => start === nearest.a) + Math.hypot(nearest.closest.x - nearest.a.x, nearest.closest.y - nearest.a.y) / 1e6;
+    };
+    const segments = pieces.filter(piece => !piece.suppressed).map(wallSegment).sort((a, b) => position(a) - position(b));
+    return {ring: path.ring, segments};
 }
 /**
  * Flat panel regions belonging to a path region.
@@ -439,6 +499,8 @@ function wallSegment(wall) {
  * @param {Point[][]} segments  Segments to split.
  * @param {number} [maxLength]  Maximum piece length in pixels; segments are returned unchanged without it.
  * @returns {Point[][]}
+ * @example
+ * const pieces = regionUtils.splitSegments(regionUtils.pathSegments(path), distanceUtils.toPixels(canvas.scene, 10));
  */
 function splitSegments(segments, maxLength) {
     if (!maxLength) return segments;
@@ -451,8 +513,31 @@ function splitSegments(segments, maxLength) {
     });
 }
 /**
+ * How a ring pushes a creature off its line, to the side its center is on. A creature too wide to fit goes outside. One
+ * with no room to be pushed inward stays where it is.
+ * @param {foundry.documents.Scene} scene                   Scene the ring is on.
+ * @param {{x: number, y: number, radius: number}} ring     Ring center and radius in canvas pixels.
+ * @param {number} thickness                                Ring thickness in feet.
+ * @param {Token5e} token                                   Token on the ring's line.
+ * @returns {{angle: number, distance: number}|undefined}   Direction in radians and distance in canvas pixels. Undefined
+ *                                                          when the creature stays.
+ * @example
+ * const pushed = crossed.filter(token => regionUtils.getRingPush(canvas.scene, path.ring, 1, token));
+ */
+function getRingPush(scene, {x, y, radius}, thickness, token) {
+    const step = scene.grid.size;
+    const offset = {x: token.center.x - x, y: token.center.y - y};
+    const fromCenter = Math.hypot(offset.x, offset.y);
+    const halfWidth = Math.max(token.w, token.h) / 2;
+    const inside = fromCenter < radius && halfWidth <= radius;
+    const reach = halfWidth + distanceUtils.toPixels(scene, thickness) / 2 + (inside ? fromCenter - radius : radius - fromCenter);
+    const distance = Math.ceil(reach / step) * step;
+    if (inside && distance >= Math.max(Math.abs(offset.x), Math.abs(offset.y)) * 2) return;
+    return {angle: Math.atan2(offset.y, offset.x) + (inside ? Math.PI : 0), distance};
+}
+/**
  * Move every creature a path cuts through out of the path's area, to whichever side of the nearest segment its center
- * is on.
+ * is on. Rings follow {@link getRingPush}.
  * @param {foundry.documents.Scene} scene  Scene the path is on.
  * @param {WallPath} path                  Path to clear.
  * @param {number} thickness               Path thickness in scene units.
@@ -462,6 +547,10 @@ async function pushOffPath(scene, path, thickness) {
     const pixels = scene.dimensions.distancePixels;
     const segments = regionShapes.pathSegments(path);
     await Promise.all(tokensOnPath(scene, path).map(token => {
+        if (path.ring) {
+            const push = getRingPush(scene, path.ring, distanceUtils.toFeet(scene, thickness), token);
+            return push && tokenUtils.slideToken(token.document, {ray: {angle: push.angle}, distance: distanceUtils.toFeet(scene, push.distance / pixels)});
+        }
         const center = token.center;
         const best = regionShapes.nearestSegment(center, segments);
         const angle = best.distance > 1 ? Math.atan2(center.y - best.closest.y, center.x - best.closest.x) : Math.atan2(best.b.y - best.a.y, best.b.x - best.a.x) - Math.PI / 2;
@@ -504,8 +593,8 @@ async function addWallPanels(region, {owner, sourceActor, updates = {}, parent, 
             return spawn({wall: wall.id}, {x: (x1 + x2) / 2, y: (y1 + y2) / 2});
         }),
         ...getFlatPanels(region).map(flat => {
-            const {x, y, size: flatSize, elevation} = flat.flags.cat.flatPanel;
-            return spawn({flat: flat.uuid}, {x: x + flatSize / 2, y: y + flatSize / 2}, elevation);
+            const {x, y, width, height, elevation} = flat.flags.cat.flatPanel;
+            return spawn({flat: flat.uuid}, {x: x + width / 2, y: y + height / 2}, elevation);
         })
     ]);
     return tokens.filter(Boolean);
@@ -521,9 +610,9 @@ async function addWallPanels(region, {owner, sourceActor, updates = {}, parent, 
  */
 async function breakWallPanel(actor) {
     const panel = actor.flags.cat?.wallPanel;
-    const region = fromUuidSync(panel?.region ?? '', {strict: false});
     const summon = summonUtils.getSummonData(actor);
     if (summon) await summonUtils.deleteSummon(summon);
+    const region = fromUuidSync(panel?.region ?? '', {strict: false});
     if (!region) return;
     const scene = region.parent;
     const flat = panel.flat && fromUuidSync(panel.flat, {strict: false});
@@ -539,6 +628,7 @@ async function breakWallPanel(actor) {
     if (wall) await documentUtils.deleteDocument(wall);
     const remaining = getPathWalls(region).map(wallSegment);
     await new Events.RegionEvent([region], constants.regionPasses.panelBroken, {options: {segment}}).run();
+    if (!scene.regions.has(region.id)) return;
     if (!remaining.length && !getFlatPanels(region).length) return documentUtils.deleteDocument(region);
     const thickness = (region.flags.cat?.pathThickness ?? 1) * scene.dimensions.distancePixels;
     await documentUtils.update(region, {shapes: regionShapes.pathBand({segments: remaining}, thickness)});
@@ -555,7 +645,7 @@ async function breakWallPanel(actor) {
  */
 async function reshapePathRegion(region, path) {
     const {pathThickness = 1, pathWalls} = region.flags.cat ?? {};
-    await documentUtils.update(region, {shapes: regionShapes.pathBand(path, pathThickness * region.parent.dimensions.distancePixels), 'flags.cat.path': path});
+    await documentUtils.update(region, {shapes: regionShapes.pathBand(path, pathThickness * region.parent.dimensions.distancePixels), 'flags.cat.path': path, 'flags.cat.antimagicHoles': 0});
     if (!pathWalls) return;
     await deletePathWalls(region);
     await createPathWalls(region, path);
@@ -694,6 +784,11 @@ export default {
     getShapeAnchor,
     getRegionMovementTokens,
     getArea,
+    getUncutShapes,
+    getUncutBounds,
+    getStandingPath,
+    splitSegments,
+    getRingPush,
     spreadAroundCorners,
     pathBand: regionShapes.pathBand,
     pathSegments: regionShapes.pathSegments,

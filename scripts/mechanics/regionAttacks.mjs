@@ -15,16 +15,24 @@ function config(workflow) {
     workflow.targets.documents.forEach(target => crossedRegions(workflow, target, 'disadvantage').forEach(region => workflow.tracker.disadvantage.add(region.id, region.name)));
 }
 /**
- * Make ranged weapon attacks passing through regions with `flags.cat.rangedAttacks` set to `miss` miss their target.
+ * Make ranged weapon attacks passing through regions with `flags.cat.rangedAttacks` set to `miss` miss their target, and show the miss on the chat card.
  * @param {MidiQOL.Workflow} workflow Workflow in progress.
  */
-function complete(workflow) {
+function hitsChecked(workflow) {
     if (!isRangedWeaponAttack(workflow)) return;
-    workflow.hitTargets.documents.forEach(target => {
-        if (crossedRegions(workflow, target, 'miss').length) workflow.hitTargets.delete(target);
+    const stopped = workflow.hitTargets.documents.filter(target => crossedRegions(workflow, target, 'miss').length);
+    if (!stopped.length) return;
+    stopped.forEach(target => {
+        workflow.hitTargets.delete(target);
+        Object.assign(workflow.hitDisplayData[target.uuid] ?? {}, {isHit: false, hitClass: 'failure', hitSymbol: 'fa-xmark'});
     });
+    if (workflow.hitTargets.count) return;
+    const roll = workflow.attackRoll;
+    delete roll.options.target;
+    roll.dice.forEach(die => delete die.options.target);
+    workflow.attackRoll = roll;
 }
 export default {
     config,
-    complete
+    hitsChecked
 };

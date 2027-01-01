@@ -87,7 +87,7 @@ function getItemAutomationStatus(item) {
     const automation = getCurrentAutomation(item);
     if (getStoredHash(item) || automation) {
         if (!isUpToDate(item, {automation})) return constants.automationStatus.OUTDATED;
-        if (automation?.config) return constants.automationStatus.CONFIGURABLE;
+        if (Object.keys(automation?.config ?? {}).length) return constants.automationStatus.CONFIGURABLE;
         return constants.automationStatus.UP_TO_DATE;
     }
     if (getMassApplyAutomations(item).length) return constants.automationStatus.AVAILABLE;
@@ -622,6 +622,34 @@ async function updateItems(entries, {skipEvent, massApply = false, onProgress} =
     }
     return prepared.map(entry => entry.item);
 }
+/**
+ * Carry the limited uses a spell was granted with over to its automation: the free casting activities the system adds
+ * next to a spell slot, or the item uses its own activities spend. Does nothing when the automation spends item uses
+ * itself.
+ * @param {object} documentData     Item data of the automation, mutated in place.
+ * @param {object} oldDocumentData  Item data before the update.
+ */
+function keepGrantedUses(documentData, oldDocumentData) {
+    if (!oldDocumentData.system.uses?.max) return;
+    const spendsUses = activity => activity.consumption?.targets?.some(target => target.type === 'itemUses' && !target.target);
+    const activities = documentData.system.activities;
+    if (!activities || Object.values(activities).some(spendsUses)) return;
+    const getCasts = data => Object.values(data).filter(activity => activity.type !== 'forward' && activity.consumption?.spellSlot);
+    const casts = getCasts(activities);
+    if (!casts.length) return;
+    const oldActivities = Object.values(oldDocumentData.system.activities ?? {});
+    const oldCasts = getCasts(oldActivities);
+    oldActivities.filter(activity => activity.type === 'forward' && !activity.forward.item && spendsUses(activity)).forEach(activity => {
+        const index = oldCasts.findIndex(cast => [cast._id, cast.identifier].includes(activity.forward.activity));
+        activities[activity._id] = {...activity, forward: {...activity.forward, activity: (casts[index] ?? casts[0])._id}};
+    });
+    const limited = oldActivities.find(activity => activity.type !== 'forward' && spendsUses(activity));
+    if (!limited) return;
+    casts.forEach(({consumption}) => {
+        consumption.spellSlot = limited.consumption.spellSlot;
+        consumption.targets = [...(consumption.targets ?? []), ...limited.consumption.targets.filter(target => target.type === 'itemUses' && !target.target)];
+    });
+}
 async function prepareItemUpdate(item, {source, rules}) {
     if (isReplaced(item)) return;
     let automation;
@@ -643,6 +671,7 @@ async function prepareItemUpdate(item, {source, rules}) {
         const fieldValue = genericUtils.getProperty(oldDocumentData, field);
         if (fieldValue) genericUtils.setProperty(documentData, field, fieldValue);
     });
+    if (item.type === 'spell') keepGrantedUses(documentData, oldDocumentData);
     if (['2014', '2024'].includes(automation.rules)) genericUtils.setProperty(documentData, 'system.source.rules', automation.rules);
     const description = genericUtils.getProperty(documentData, 'system.description.value') ?? '';
     const resolved = game.settings.get('cat', 'fixDescriptionEnrichers') ? itemUtils.resolveDescriptionEnrichers(description, item) : description;
@@ -813,6 +842,7 @@ async function getDataIssues(item) {
     if (!sourceDocument) return [];
     const itemData = item.toObject();
     const sourceData = sourceDocument.toObject();
+    if (item.type === 'spell') keepGrantedUses(sourceData, itemData);
     const usesOf = uses => ({max: uses?.max ?? '', recovery: (uses?.recovery ?? []).map(({period, type, formula}) => ({period, type, formula: formula ?? ''}))});
     const changesOf = effect => (effect.changes ?? effect.system?.changes ?? []).map(({_id, ...change}) => change);
     const issues = new Set();
@@ -861,7 +891,8 @@ function getDocumentHash(document) {
         delete effect.img;
         delete effect._stats;
     });
-    const keepPaths = constants.getItemKeepPaths({spell: document.type === 'spell'});
+    if ('ability' in documentData.system) documentData.system.ability = '';
+    const keepPaths = constants.getItemKeepPaths({spell: document.type === 'spell'}).filter(path => path !== 'system.ability');
     const deletions = {};
     for (const path of keepPaths) deletions[path] = _del;
     deletions['flags.cat.automation'] = _del;
