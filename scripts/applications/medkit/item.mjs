@@ -67,27 +67,22 @@ export default class ItemMedkit extends MedkitApp {
             })
         };
         const identifier = documentUtils.getIdentifier(this.document);
-        const monsterIdentifier = documentUtils.getMonsterIdentifier(this.document);
         const selectedSource = this._getSelectedSource();
         const rulesValue = this._getRulesValue();
-        const itemType = this.document.type;
         const savedSource = documentUtils.getSource(this.document);
-        const sourceType = itemUtils.getAdvancementSourceKey(this.document);
+        const criteria = itemUtils.getAutomationCriteria(this.document);
         let currAutomation;
         if (identifier && rulesValue && selectedSource && selectedSource !== 'none') {
             currAutomation = constants.automations.getAutomationByIdentifier(identifier, {
                 rules: rulesValue,
                 source: selectedSource,
-                monsterIdentifier,
-                type: itemType,
-                featType: documentUtils.getMatchFeatType(this.document),
-                sourceType
+                ...criteria
             });
         } else if (!savedSource) {
             currAutomation = automationUtils.getCurrentAutomation(this.document);
         }
         context.source = currAutomation?.source ?? selectedSource;
-        if (sourceType) context.sourceType = sourceType;
+        context.sourceType = criteria.sourceType.join(', ');
         const aliases = this.document.flags.cat?.automation?.aliases;
         if (aliases?.length) context.aliases = aliases.join(', ');
         context.inCompendium = this.document.inCompendium;
@@ -145,7 +140,7 @@ export default class ItemMedkit extends MedkitApp {
         context.rules = rulesValue;
         context.otherRulesLabel = _loc(`CAT.MEDKIT.RulesToggle.${otherRules}`);
         context.canToggleRules = this.document.documentName === 'Item' && this.document.system?.source?.rules !== undefined;
-        const otherRulesAutomations = identifier ? constants.automations.getAutomationByIdentifier(identifier, {rules: otherRules, multiple: true, type: itemType, featType: documentUtils.getMatchFeatType(this.document), monsterIdentifier}) : [];
+        const otherRulesAutomations = automationUtils.getAvailableAutomations(this.document, {rules: otherRules});
         context.otherRulesAutomationAvailable = !availableAutomations.length && otherRulesAutomations.length > 0;
 
         context.configurationCategories = this._prepareConfigurationCategories(currAutomation);

@@ -32,6 +32,7 @@ const TROUBLESHOOTER = {
             'EnableWorkflow': {fix: true},
             'ConfigSettings.autoCEEffects': {fix: 'itempri'},
             'ConfigSettings.attackPerTarget': {fix: false},
+            'ConfigSettings.autoTarget': {expected: value => value !== 'none', fix: 'wallsBlockIgnoreDefeated'},
             'ConfigSettings.autoCheckHit': {expected: value => value !== 'none', fix: 'all'},
             'ConfigSettings.autoCheckSaves': {expected: value => value !== 'none', fix: 'all'},
             'ConfigSettings.autoRollDamage': {expected: value => ['onHit', 'always'].includes(value), fix: 'onHit'},
@@ -44,7 +45,7 @@ const TROUBLESHOOTER = {
             'ConfigSettings.addChatDamageButtons': {fix: 'none'},
             'ConfigSettings.savesBeforeDamage': {fix: false},
             'ConfigSettings.optionalRules.conditionRules': {fix: true, also: {optionalRulesEnabled: true}, label: 'midi-qol.ConditionRules.Name', skip: () => game.modules.get('automated-conditions-5e')?.active},
-            'ConfigSettings.optionalRules.incapacitated': {expected: value => value !== 'nothing', fix: 'warn', also: {optionalRulesEnabled: true}, label: 'midi-qol.Incapacitated.Name'}
+            'ConfigSettings.optionalRules.incapacitated': {expected: value => value && value !== 'nothing', fix: 'warn', also: {optionalRulesEnabled: true}, label: 'midi-qol.Incapacitated.Name'}
         },
         'core': {
             'permissions.QUERY_USER': {expected: roles => roles?.includes(CONST.USER_ROLES.PLAYER), fix: Object.values(CONST.USER_ROLES).filter(Boolean), label: CONST.USER_PERMISSIONS.QUERY_USER.label},
@@ -478,9 +479,23 @@ async function cardRows(card) {
     const {sections, filter, select = () => true} = CARDS[card];
     return (await constants.troubleshooter.run({sections, filter})).filter(select);
 }
+async function warnAmbiguousAutomations() {
+    await Promise.all(constants.automations.getAmbiguousAutomations().map(async automations => {
+        if (automationUtils.isContentSource(automations[0].source)) return;
+        const items = (await Promise.all(automations.map(automation => automation.getDocument()))).filter(Boolean);
+        if (new Set(items.map(item => automationUtils.getDocumentHash(item))).size < 2) return;
+        const {source, identifier, rules} = automations[0];
+        Logging.addEntry(Logging.WARNING, [
+            `${automationUtils.getSourceName(source)} has ${items.length} different automations for "${identifier}" (${rules})`,
+            'Give each its own Document Identifier or Granted By.',
+            ...items.map(item => `- ${item.name}: ${item.uuid}`)
+        ].join('\n'), {force: true});
+    }));
+}
 async function startup() {
     await Promise.resolve();
     await Promise.allSettled(constants.automations.pending);
+    warnAmbiguousAutomations();
     versionRequirements().filter(({outdated}) => outdated).forEach(({module, id, minimum, version}) => genericUtils.notify('CAT.Troubleshooter.OutdatedDependency', {
         type: 'error',
         permanent: true,

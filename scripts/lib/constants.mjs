@@ -276,7 +276,7 @@ const regionPasses = {
     moved: 'moved',
     /** After the region is deleted. */
     deleted: 'deleted',
-    /** A wall panel of the region was destroyed. `options.segment` holds an upright panel's two end points, `options.flat` a flat panel's `{x, y, size, elevation}`. */
+    /** A wall panel of the region was destroyed. `options.segment` holds an upright panel's two end points, `options.flat` a flat panel's `{x, y, size, width, height, elevation}`. */
     panelBroken: 'panelBroken',
     /** Damage passed through the region to reach a target. `options` holds `token`, `origin`, `target` and the damage `types`. */
     damageThrough: 'damageThrough',
@@ -472,6 +472,7 @@ const miscHookNames = {
     vaeCreateEffectButtons: 'visual-active-effects.createEffectButtons',
     tidyReady: 'tidy5e-sheet.ready',
     tidyGetActivitiesForPlay: 'tidy5e-sheet.getActivitiesForPlay',
+    tidyPrepareSheetContext: 'tidy5e-sheet.prepareSheetContext',
     renderTidy5eItemSheetQuadrone: 'renderTidy5eItemSheetQuadrone',
     renderTidy5eCharacterSheetQuadrone: 'renderTidy5eCharacterSheetQuadrone',
     renderTidy5eNpcSheetQuadrone: 'renderTidy5eNpcSheetQuadrone',
@@ -483,7 +484,8 @@ const miscHookNames = {
     aaWorkflowStart: 'AutomatedAnimations-WorkflowStart',
     aaPreDataSanitize: 'aa.preDataSanitize',
     aaPreAnimationStart: 'aa.preAnimationStart',
-    preUseActivity: 'dnd5e.preUseActivity'
+    preUseActivity: 'dnd5e.preUseActivity',
+    postUseActivity: 'dnd5e.postUseActivity'
 };
 const DISCORD_URL = 'https://discord.gg/egH9AFtPJk';
 const WIKI_URL = 'https://github.com/chrisk123999/covens-automation-toolkit/wiki';
@@ -572,7 +574,8 @@ function getItemKeepPaths({spell = false} = {}) {
         'flags.core.sourceId',
         'flags.cat.config',
         'ownership',
-        'sort'
+        'sort',
+        'system.ability'
     ];
     if (spell) {
         paths.push('system.uses');

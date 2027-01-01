@@ -1,40 +1,13 @@
-import {documentUtils, queryUtils, regionUtils} from '../utilities/_module.mjs';
+import regionShapes from '../lib/regionShapes.mjs';
+import {automationUtils, documentUtils, queryUtils, regionUtils} from '../utilities/_module.mjs';
 const refreshers = new Map();
-function inField(fields, point) {
-    return fields.some(region => region.polygonTree.testPoint(point));
-}
+const semaphore = new foundry.utils.Semaphore();
 function suppressionUpdate(document, suppressed, suppressedValues) {
     const stored = document.flags.cat?.antimagic;
     if (suppressed && !stored) return {_id: document.id, ...suppressedValues, 'flags.cat.antimagic': Object.fromEntries(Object.keys(suppressedValues).map(key => [key, document._source[key]]))};
     if (!suppressed && stored) return {_id: document.id, ...stored, 'flags.cat.antimagic': null};
 }
 const wallSenses = ['move', 'sight', 'light', 'sound'];
-function splitSegment(fields, [x1, y1, x2, y2]) {
-    const a = {x: x1, y: y1}, b = {x: x2, y: y2};
-    const cuts = [0, 1];
-    for (const region of fields) {
-        for (const polygon of region.polygons) {
-            const points = polygon.points;
-            for (let i = 0; i < points.length; i += 2) {
-                const c = {x: points[i], y: points[i + 1]};
-                const d = {x: points[(i + 2) % points.length], y: points[(i + 3) % points.length]};
-                const hit = foundry.utils.lineSegmentIntersection(a, b, c, d);
-                if (hit && hit.t0 > 0 && hit.t0 < 1) cuts.push(hit.t0);
-            }
-        }
-    }
-    cuts.sort((m, n) => m - n);
-    const at = t => [Math.round(x1 + (x2 - x1) * t), Math.round(y1 + (y2 - y1) * t)];
-    const pieces = [];
-    for (let i = 0; i < cuts.length - 1; i++) {
-        if (cuts[i + 1] - cuts[i] < 1e-6) continue;
-        const suppressed = inField(fields, {x: x1 + (x2 - x1) * (cuts[i] + cuts[i + 1]) / 2, y: y1 + (y2 - y1) * (cuts[i] + cuts[i + 1]) / 2});
-        const last = pieces.at(-1);
-        if (last && last.suppressed === suppressed) last.c = [last.c[0], last.c[1], ...at(cuts[i + 1])];
-        else pieces.push({c: [...at(cuts[i]), ...at(cuts[i + 1])], suppressed});
-    }
-    return pieces;
-}
 function baseWalls(scene) {
     const bases = new Map();
     for (const wall of scene.walls) {
@@ -58,12 +31,24 @@ function sameLayout(walls, pieces) {
     if (walls.length !== pieces.length) return false;
     return pieces.every(piece => walls.some(wall => !!wall.flags.cat?.antimagicSplit?.suppressed === piece.suppressed && wall.c.every((value, i) => Math.abs(value - piece.c[i]) < 1)));
 }
+async function redrawWall([uuid, wasCut]) {
+    const region = fromUuidSync(uuid, {strict: false});
+    const item = region?.parent.isView && regionUtils.getActivity(region)?.item;
+    if (!item) return;
+    const {animation, options} = automationUtils.getResolvedAnimation(item, 'animation');
+    if (!animation?.macros?.reshape) return;
+    if (!wasCut && !Sequencer.EffectManager.effects.some(({data}) => data.tiedDocuments?.includes(uuid))) return;
+    await animation.macros.reshape(region, {...options, path: regionUtils.getStandingPath(region)});
+}
 async function refreshWalls(scene, fields) {
     const deletes = [], creates = [];
+    const changed = new Map();
     for (const {data, walls} of baseWalls(scene)) {
-        const pieces = splitSegment(fields, data.c);
+        const pieces = regionShapes.splitSegment(fields, data.c);
         const plain = pieces.length === 1 && !pieces[0].suppressed;
         if (plain ? walls.length === 1 && !walls[0].flags.cat?.antimagicSplit : sameLayout(walls, pieces)) continue;
+        const uuid = data.flags.cat.pathRegion;
+        changed.set(uuid, changed.get(uuid) || walls.some(wall => wall.flags.cat.antimagicSplit));
         deletes.push(...walls.map(wall => wall.id));
         if (plain) {
             creates.push(data);
@@ -79,18 +64,46 @@ async function refreshWalls(scene, fields) {
     }
     if (deletes.length) await documentUtils.deleteEmbeddedDocuments(scene, 'Wall', deletes);
     if (creates.length) await documentUtils.createEmbeddedDocuments(scene, 'Wall', creates);
+    return [...changed];
+}
+// Magical darkness, flat panels, side regions and walls without Wall documents lose the part of their region inside a field
+function losesArea(region) {
+    const {flatPanel, pathRegion, pathSide, pathWalls} = region.flags.cat ?? {};
+    if (flatPanel) return regionUtils.isMagical(fromUuidSync(pathRegion, {strict: false}));
+    return (regionUtils.isMagicalDarkness(region) || pathSide || pathWalls === null) && regionUtils.isMagical(region);
+}
+function sameHoles(shapes, holes) {
+    return shapes.length === holes.length && shapes.every((shape, i) => shape.points.length === holes[i].points.length && shape.points.every((value, j) => Math.abs(value - holes[i].points[j]) < 1));
+}
+async function refreshAreas(scene, fields) {
+    const updates = [];
+    const redraws = [];
+    for (const region of scene.regions.filter(losesArea)) {
+        const shapes = regionUtils.getUncutShapes(region);
+        const bounds = regionUtils.getUncutBounds(region);
+        const {bottom, top} = region.elevation;
+        const holes = fields.filter(field => field.elevation.bottom <= top && field.elevation.top >= bottom && field.bounds.intersects(bounds))
+            .flatMap(field => field.polygons.filter(polygon => polygon.isPositive).map(({points}) => ({type: 'polygon', hole: true, points: points.map(Math.round)})));
+        if (sameHoles(region._source.shapes.slice(shapes.length), holes)) continue;
+        updates.push({_id: region.id, shapes: [...shapes, ...holes], 'flags.cat.antimagicHoles': holes.length});
+        if (region.flags.cat.pathWalls === null) redraws.push([region.uuid, region.flags.cat.antimagicHoles > 0]);
+    }
+    if (updates.length) await documentUtils.updateEmbeddedDocuments(scene, 'Region', updates, {cat: {antimagic: true}});
+    return redraws;
 }
 async function refresh(scene) {
     const fields = scene.regions.filter(region => regionUtils.isAntimagic(region));
-    await refreshWalls(scene, fields);
+    const walls = await refreshWalls(scene, fields.map(region => region.clone({'restriction.enabled': false, _shapeConstraints: null})));
+    const areas = await refreshAreas(scene, fields);
     const lightUpdates = scene.lights.filter(light => regionUtils.isMagical(fromUuidSync(light.flags.cat?.region ?? '', {strict: false}))).map(light => {
-        return suppressionUpdate(light, inField(fields, {x: light.x, y: light.y}), {hidden: true});
+        return suppressionUpdate(light, regionShapes.isInRegions(fields, {x: light.x, y: light.y}), {hidden: true});
     }).filter(Boolean);
     if (lightUpdates.length) await documentUtils.updateEmbeddedDocuments(scene, 'AmbientLight', lightUpdates);
+    await Promise.all([...walls, ...areas].map(redrawWall));
 }
 function queue(scene) {
     if (!scene || !queryUtils.isTheGM()) return;
-    if (!refreshers.has(scene.id)) refreshers.set(scene.id, foundry.utils.debounce(() => refresh(scene), 100));
+    if (!refreshers.has(scene.id)) refreshers.set(scene.id, foundry.utils.debounce(() => semaphore.add(refresh, scene), 100));
     refreshers.get(scene.id)();
 }
 function regionChanged(region) {

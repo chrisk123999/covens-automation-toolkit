@@ -3,7 +3,7 @@
  * identifiers, rules, cast data and effect data.
  * @module
  */
-import {constants} from '../lib/_module.mjs';
+import {constants, Logging} from '../lib/_module.mjs';
 import {activityUtils, actorUtils, automationUtils, dataUtils, effectUtils, genericUtils, itemUtils, queryUtils, regionUtils, tokenUtils} from './_module.mjs';
 /** @import {CatEffectData} from './dataUtils.mjs' */
 /** @import {EffectDurationData} from '@client/documents/_types.mjs' */
@@ -50,33 +50,32 @@ function getSource(document) {
 function getIdentifier(document, {documentType = document.documentName} = {}) {
     switch (documentType) {
         case 'Activity': return document.identifier;
-        case 'Item': return document.system.identifier || dnd5e.utils.formatIdentifier(document.name);
+        case 'Item': return document.system.identifier || dnd5e.utils.formatIdentifier(document._source?.name ?? document.name);
         default: return document.flags.cat?.identifier ?? document.name.slugify();
     }
 }
 /**
- * The identifier of the NPC that owns this document, used to match monster automations. Returns an empty string on a
- * non-NPC actor, and undefined for spells and documents without an actor.
+ * The identifier of the NPC that owns this document.
+ * @deprecated Use {@link itemUtils.getAutomationCriteria} instead.
+ * @since 1.0.2
+ * @until 1.1.0
  * @param {foundry.abstract.Document} document  Document to read from.
  * @returns {string|undefined}
- * @example
- * documentUtils.getMonsterIdentifier(item); // 'goblin' for a Goblin's Scimitar
  */
 function getMonsterIdentifier(document) {
-    if (document.inCompendium) return document.flags.cat?.automation?.monsterIdentifier;
-    if (!document.actor || document.type === 'spell') return;
-    return document.actor.type === 'npc' ? getIdentifier(document.actor) : '';
+    foundry.utils.logCompatibilityWarning('`documentUtils.getMonsterIdentifier` has been deprecated. Please use `itemUtils.getAutomationCriteria` instead.', {since: 'CAT 1.0.2', until: 'CAT 1.1.0', once: true});
+    return itemUtils.getSourceTypes(document).find(key => key.startsWith('npc:'))?.slice(4);
 }
 /**
- * The feature type used to match automations, read from `system.type.value`. Any item on an NPC with a class item
- * returns `class`, so it matches class automations like a PC's would.
+ * The item's `system.type.value`.
+ * @deprecated Use {@link itemUtils.getAutomationCriteria} instead.
+ * @since 1.0.2
+ * @until 1.1.0
  * @param {foundry.abstract.Document} document  Document to read from.
  * @returns {string|undefined}
- * @example
- * documentUtils.getMatchFeatType(item); // 'class' for a Fighter's Second Wind
  */
 function getMatchFeatType(document) {
-    if (document.actor?.type === 'npc' && document.actor.itemTypes.class.length) return 'class';
+    foundry.utils.logCompatibilityWarning('`documentUtils.getMatchFeatType` has been deprecated. Please use `itemUtils.getAutomationCriteria` instead.', {since: 'CAT 1.0.2', until: 'CAT 1.1.0', once: true});
     return document.system?.type?.value;
 }
 /**
@@ -116,7 +115,8 @@ function getSavedCastData(document) {
     };
 }
 /**
- * Delete embedded documents. A user who doesn't own the document, or its actor, sends the deletion to a GM.
+ * Delete embedded documents. A user who doesn't own the document, or its actor, sends the deletion to a GM. Documents that
+ * are already gone, or already being deleted, are skipped.
  * @param {foundry.abstract.Document} document                Parent of the documents to delete.
  * @param {string} type                                       Embedded document name, such as `ActiveEffect`.
  * @param {string[]} ids                                      Ids of the embedded documents to delete.
@@ -131,7 +131,16 @@ async function deleteEmbeddedDocuments(document, type, ids, {forceGM = false, op
     const hasPermission = queryUtils.hasPermission(document, game.user.id);
     let documents;
     if (hasPermission && !forceGM) {
-        documents = await document.deleteEmbeddedDocuments(type, ids, options);
+        const existing = ids.map(id => document.getEmbeddedCollection(type).get(id)).filter(i => i);
+        const pending = existing.map(i => pendingDeletions.get(i.uuid)).filter(i => i);
+        const fresh = existing.filter(i => !pendingDeletions.has(i.uuid));
+        const deletion = document.deleteEmbeddedDocuments(type, fresh.map(i => i.id), options);
+        fresh.forEach(i => pendingDeletions.set(i.uuid, deletion));
+        try {
+            [documents] = await Promise.all([deletion, ...pending]);
+        } finally {
+            fresh.forEach(i => pendingDeletions.delete(i.uuid));
+        }
     } else {
         const uuids = await queryUtils.query('deleteEmbeddedDocuments', queryUtils.gmUser(), {uuid: document.uuid, type, ids, options});
         if (!uuids) return;
@@ -258,12 +267,13 @@ async function setFlag(document, scope, key, value) {
  * @param {boolean} [options.multiple]            Return an array of every match rather than the first.
  * @param {boolean} [options.includeItemEffects]  On an actor, also search the effects on its items.
  * @param {Actor5e} [options.sourceActor]         Only match effects this actor applied.
+ * @param {boolean} [options.excludeHidden]       Skip effects hidden with the CatKit.
  * @returns {ActiveEffect|ActiveEffect[]|undefined}
  * @example
  * const effect = documentUtils.getEffectByIdentifier(target.actor, 'hexed', {sourceActor: actor});
  */
-function getEffectByIdentifier(document, identifier, {multiple, includeItemEffects, sourceActor} = {}) {
-    const predicate = effect => getIdentifier(effect) === identifier && (!sourceActor || effectUtils.isFromActor(effect, sourceActor));
+function getEffectByIdentifier(document, identifier, {multiple, includeItemEffects, sourceActor, excludeHidden} = {}) {
+    const predicate = effect => getIdentifier(effect) === identifier && !(excludeHidden && effect.flags.cat?.hidden) && (!sourceActor || effectUtils.isFromActor(effect, sourceActor));
     let effects;
     if (document.documentName === 'Actor') {
         effects = actorUtils.getEffects(document, {includeItemEffects});
@@ -310,34 +320,80 @@ async function modifyBatch(operations) {
         }));
     }
 }
+function getItemEffect(item, identifier) {
+    const effects = getEffectByIdentifier(item, identifier, {multiple: true});
+    return effects.find(effect => effect.flags.cat?.hidden) ?? effects.find(effect => !effect.isAppliedEnchantment);
+}
 /**
- * Copy an effect from an item, or from an activity's item, as creation data without an `_id`. The origin is the source
- * effect, and an activity source applies its own duration and changes. Any other option is a {@link CatEffectData}
- * property applied with {@link dataUtils.buildEffectData}.
- * @param {foundry.documents.Item|dnd5e.dataModels.activity.BaseActivityData} document
- *                                                 Item or activity holding the effect.
- * @param {string} id                              Id of the effect on the item.
- * @param {object} [options]                       Additional options.
- * @param {EffectDurationData} [options.duration]  Replaces the effect's duration and skips the activity's applied
- *                                                 changes.
+ * Copy an item's effect as creation data, or build one from scratch when no effect has the `identifier`. Other options are
+ * {@link CatEffectData} properties.
+ * @param {foundry.documents.Item|Activity|null} document  Item or activity the effect comes from.
+ * @param {object} options                         Additional options.
+ * @param {string} [options.id]                    Id of the item effect to copy.
+ * @param {string} [options.identifier]            CAT identifier of the item effect to copy, also set on the result.
+ * @param {string} [options.name]                  Effect name.
+ * @param {string} [options.img]                   Effect icon.
+ * @param {boolean} [options.required]             Returns nothing and logs a warning when no effect has the
+ *                                                 `identifier`.
+ * @param {string} [options.origin]                Uuid the effect originates from. Defaults to the effect copied by
+ *                                                 `id` or a required `identifier`, or to `document`.
+ * @param {string[]} [options.statuses]            Replaces the effect's statuses.
+ * @param {number} [options.showIcon]              Replaces the effect's token icon visibility.
+ * @param {object[]} [options.changes]             Changes added to the effect.
+ * @param {object} [options.changeValues]          New values for the effect's changes, keyed by change key.
+ * @param {EffectDurationData} [options.duration]  Effect duration.
+ * @param {object} [options.defaults]              Options used only when no effect has the `identifier`.
  * @param {foundry.documents.Item|boolean} [options.concentrationItem]
  *                                                 When set, the origin is the actor's concentration effect for this
  *                                                 item, or for `document`'s item when `true`.
- * @returns {object|undefined}                     Effect data. Undefined when the effect is missing.
+ * @returns {object|undefined}                     Effect data. Undefined when no effect has the `id` or required `identifier`.
  * @example
- * const effectData = documentUtils.getEffectData(workflow.activity, sourceEffect.id, {rules: '2024', specialDuration: ['turnEnd']});
+ * const effectData = documentUtils.getEffectData(workflow.activity, {identifier: 'blessed', specialDuration: ['turnEnd']});
  * await effectUtils.createEffects(target.actor, [effectData]);
  */
-function getEffectData(document, id, {duration, concentrationItem, ...catData} = {}) {
-    const sourceEffect = document.item ? document.item.effects.get(id) : document.effects.get(id);
-    if (!sourceEffect) return;
-    const effectData = sourceEffect.toObject();
-    delete effectData._id;
-    effectData.origin = !concentrationItem ? sourceEffect.uuid : effectUtils.getConcentrationEffect(document.actor, concentrationItem instanceof Item ? concentrationItem : document.item ?? document)?.uuid;
-    if (duration) effectData.duration = duration;
-    else if (document.documentName === 'Activity') genericUtils.mergeObject(effectData, document.getAppliedEffectChanges(sourceEffect));
+function getEffectData(document, options, _options) {
+    if (foundry.utils.getType(options) !== 'Object') {
+        foundry.utils.logCompatibilityWarning('The `id` parameter for `documentUtils.getEffectData` is now passed in to the options object.', {since: 'CAT 1.0.2', until: 'CAT 1.1.0', once: true});
+        options = {..._options, id: options};
+    }
+    const item = document?.documentName === 'Item' ? document : document?.item;
+    const activity = document?.documentName === 'Activity' ? document : undefined;
+    const sourceEffect = options.id ? item?.effects.get(options.id) : options.identifier && item && getItemEffect(item, options.identifier);
+    if ('id' in options && !sourceEffect) return;
+    if (options.required && !sourceEffect) {
+        Logging.addEntry(Logging.WARNING, `Failed to locate a required effect. (document) ${document?.uuid} (effect identifier) ${options.identifier}`);
+        return;
+    }
+    const {id, identifier, required, name, img, origin, statuses, showIcon, changes = [], changeValues = {}, duration, concentrationItem, defaults, ...catData} = sourceEffect ? options : {...options.defaults, ...options};
+    let effectData;
+    if (sourceEffect) {
+        effectData = sourceEffect.toObject();
+        delete effectData._id;
+        delete effectData.flags.cat?.hidden;
+        effectData.origin = origin ?? (id || required ? sourceEffect.uuid : document);
+        if (duration) effectData.duration = duration;
+        else if (activity) genericUtils.mergeObject(effectData, activity.getAppliedEffectChanges(sourceEffect));
+    } else {
+        effectData = {
+            name: activity && !activityUtils.hasDefaultName(activity) ? activity.name : item?.name,
+            img: activity && !activityUtils.hasDefaultIcon(activity) ? activity.img : item?.img,
+            origin: origin ?? document,
+            duration: duration ?? (activity ? activityUtils.getEffectDuration(activity) : undefined),
+            system: {changes: []}
+        };
+    }
+    if (name) effectData.name = name;
+    if (img) effectData.img = img;
+    if (statuses) effectData.statuses = statuses;
+    if (showIcon !== undefined) effectData.showIcon = showIcon;
+    effectData.system.changes = [...effectData.system.changes.map(change => change.key in changeValues ? {...change, value: changeValues[change.key]} : change), ...changes];
+    effectData.system.magical ||= itemUtils.isMagical(item);
+    if (concentrationItem) effectData.origin = effectUtils.getConcentrationEffect(document.actor, concentrationItem instanceof Item ? concentrationItem : item)?.uuid;
+    if (identifier) dataUtils.setIdentifier(effectData, identifier);
+    if (document) catData.rules ??= getRules(item ?? document);
+    if (activity) catData.activityUuid ??= activity.uuid;
     dataUtils.buildEffectData(effectData, catData);
-    if (document.documentName === 'Activity' && effectData.system?.origin?.effect) effectData.system.origin.activity ??= document.uuid;
+    if (activity && effectData.system.origin?.effect) effectData.system.origin.activity ??= activity.uuid;
     return effectData;
 }
 /**
@@ -358,48 +414,19 @@ function isMagical(document) {
     }
 }
 /**
- * Build effect creation data from scratch. A spell or magical item marks the effect magical, and an activity supplies
- * the duration when none is passed. Any other option is a {@link CatEffectData} property applied with
- * {@link dataUtils.buildEffectData}.
- * @param {foundry.abstract.Document} document     Item or activity the effect comes from.
- * @param {object} [options]                       Additional options.
- * @param {string} [options.name]                  Effect name.
- * @param {string} [options.img]                   Effect icon.
- * @param {string} [options.origin]                Uuid the effect originates from.
- * @param {string} [options.identifier]            CAT identifier other macros look this effect up by.
- * @param {object[]} [options.changes]             Stored as `system.changes`.
- * @param {EffectDurationData} [options.duration]  Effect duration.
- * @returns {object}                               Effect data ready for creation.
- * @example
- * const effectData = documentUtils.getBaseEffectData(workflow.activity, {
- *      identifier: 'blessed', changes: [{key: 'system.rolls.attack.bonus', type: 'add', value: '1d4'}]
- * });
+ * Build effect creation data from scratch, ignoring the item's own effects.
+ * @deprecated Use {@link getEffectData} instead.
+ * @since 1.0.2
+ * @until 1.1.0
+ * @param {foundry.abstract.Document} document  Item or activity the effect comes from.
+ * @param {object} [options]                    Options of {@link getEffectData}, without `id`.
+ * @returns {object}                            Effect data ready for creation.
  */
-function getBaseEffectData(document, {name, img, origin, identifier, changes = [], duration, ...buildOptions} = {}) {
-    buildOptions ??= {};
-    const item = document?.documentName === 'Item' ? document : document?.item;
-    switch (document?.documentName) {
-        case 'Activity':
-            name ??= activityUtils.hasDefaultName(document) ? item.name : document.name;
-            img ??= activityUtils.hasDefaultIcon(document) ? item.img : document.img;
-            duration ??= activityUtils.getEffectDuration(document);
-            buildOptions.activityUuid ??= document.uuid;
-            break;
-        case 'Item':
-            name ??= item.name;
-            img ??= item.img;
-            break;
-    }
-    const effectData = {
-        name, img, origin, duration,
-        system: {changes, magical: itemUtils.isMagical(item)}
-    };
-    if (document) {
-        if (!origin) dataUtils.setOrigin(effectData, document);
-        buildOptions.rules ??= getRules(document);
-    }
+function getBaseEffectData(document, {identifier, ...options} = {}) {
+    foundry.utils.logCompatibilityWarning('`documentUtils.getBaseEffectData` has been deprecated. Please use `documentUtils.getEffectData` instead.', {since: 'CAT 1.0.2', until: 'CAT 1.1.0', once: true});
+    const effectData = getEffectData(document, options);
     if (identifier) dataUtils.setIdentifier(effectData, identifier);
-    return dataUtils.buildEffectData(effectData, buildOptions);
+    return effectData;
 }
 /**
  * Blank every string under a `description`, `biography`, `hint` or `chatFlavor` key, at any depth. Effect changes whose

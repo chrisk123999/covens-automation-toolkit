@@ -1,3 +1,41 @@
+# 1.0.2 Release:
+## Update Notes:
+- You can mark an effect as hidden in the CatKit.
+- New settings remove hidden activities and effects from sheets, for players or for GMs.
+- Granted By in the CatKit takes a comma separated list and accepts monsters, such as `npc:wolf`.
+- A weapon can use a feature's automation if that automation's Granted By names where the weapon came from.
+- When several automations match an item, CAT picks the one for its monster first, then the one for what granted it.
+- The troubleshooter warns you when a source has several automations for the same items.
+- Click a UUID in the troubleshooter's Logs tab to open its document.
+## Bug Fixes:
+- Monsters in compendiums and monsters with class levels match their own automations.
+- Compendiums added as an automation source use their items' monster identifiers, aliases and feature types.
+- CAT still finds an item without an identifier while an effect renames it.
+- CatKit windows no longer change size on the first click.
+- Mass apply no longer skips items with several sources when a scene has unlinked tokens of the same actor.
+- Saving an actor's CatKit no longer makes the resistances and immunities from its active effects permanent.
+- Updating an automation keeps a spell's chosen ability and free castings.
+- Features and prompts can spend Pact Magic and temporary spell slots.
+- Features that aren't linked to a class use the automation of a class the actor has.
+- The scaling slider shows the right costs, and features that spend Hit Dice roll them.
+- Auras and automations keep working when the primary Gamemaster leaves.
+- Pushes and pulls stop at walls and the edge of the map.
+- An Antimagic Field opens magical walls and areas.
+- Attacks stopped by a region show as a miss.
+- Reactions to another user's attack run their automations.
+- Players without the Use File Browser permission can summon creatures with a random token image.
+- The troubleshooter finds more MidiQOL settings that break automations.
+## API Update Notes:
+- `documentUtils.getEffectData` takes an options object. It can find an effect by `identifier` or build one from scratch.
+- `documentUtils.getEffectByIdentifier` can skip hidden effects with `excludeHidden`.
+- `sourceType` on registered automations takes a string or a list, with monsters as `npc:` keys.
+- New `itemUtils.getAutomationCriteria` and `itemUtils.getSourceTypes`.
+- Deprecated until 1.1.0: `getBaseEffectData`, `getEffectData(document, id, options)`, `getMatchFeatType`, `getMonsterIdentifier` and `createItemEffect`.
+- `aimCrosshair`, `aimDestination`, `displaceToken` and `teleportToken` can measure their range from another token's space with `rangeToken`.
+- New `regionUtils.getStandingPath`, `getUncutShapes` and `getUncutBounds` for walls and regions an Antimagic Field opened, and `splitSegments` and `getRingPush` for paths.
+- New `workflowUtils.setAttackRoll` replaces an attack roll and updates its critical hit or fumble.
+- New `effectUtils.isFromItem`.
+
 # 1.0.1 Release:
 ## Update Notes:
 - Aura triggers can fire once per combat for each creature, and roll for every source of the aura, not only the nearest.

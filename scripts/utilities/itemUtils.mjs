@@ -289,18 +289,61 @@ async function rehideActivities(item, identifiers = [], {all = false, favorite =
 }
 /**
  * Get a `type:identifier` key for the item that granted this one, such as `class:wizard`. Reads `system.sourceItem`
- * first, then the root of the item's advancement origin. Items not on an actor return their
- * `flags.cat.automation.sourceType` instead.
+ * first, then the root of the item's advancement origin. Items not on an actor return the first key of their
+ * `flags.cat.automation.sourceType` that isn't a monster.
  * @param {Item5e} item         Item to read from.
  * @returns {string|undefined}  Undefined when no source is found.
  * @example
  * if (itemUtils.getAdvancementSourceKey(item) !== 'class:wizard') return;
  */
 function getAdvancementSourceKey(item) {
-    if (!item.actor) return item.flags.cat?.automation?.sourceType;
+    if (!item.actor) return normalizeSourceTypes(item.flags?.cat?.automation).find(key => !key.startsWith('npc:'));
     if (item.system?.sourceItem) return item.system.sourceItem;
     let rootItem = item.system?.advancementRootItem ?? item.actor.items.get(item.flags.dnd5e?.advancementOrigin?.split('.')[0]);
     if (rootItem) return `${rootItem.type}:${rootItem.identifier}`;
+}
+/**
+ * Combine an automation's source keys and monster identifiers into one list of keys.
+ * @param {object} [automation]                             Automation data or `flags.cat.automation`.
+ * @param {string|string[]} [automation.sourceType]         Source keys.
+ * @param {string|string[]} [automation.monsterIdentifier]  Monster identifiers, each returned as `npc:<identifier>`.
+ * @returns {string[]}
+ * @example
+ * itemUtils.normalizeSourceTypes({sourceType: 'race:elf', monsterIdentifier: 'wolf'}); // ['race:elf', 'npc:wolf']
+ */
+function normalizeSourceTypes({sourceType, monsterIdentifier} = {}) {
+    const monsters = [monsterIdentifier].flat().filter(Boolean).map(identifier => 'npc:' + identifier);
+    return [...new Set([sourceType].flat().filter(Boolean).concat(monsters))];
+}
+/**
+ * Get a `type:identifier` key for everything this item comes from: what granted it, and the NPC that owns it. Items not
+ * on an actor return the keys in their `flags.cat.automation` instead.
+ * @param {Item5e} item  Item to read from.
+ * @returns {string[]}
+ * @example
+ * itemUtils.getSourceTypes(item); // ['npc:wolf'] for a Wolf's Bite
+ */
+function getSourceTypes(item) {
+    if (!item.actor) return normalizeSourceTypes(item.flags?.cat?.automation);
+    const monsterIdentifier = item.actor.type === 'npc' ? documentUtils.getIdentifier(item.actor) : undefined;
+    return normalizeSourceTypes({sourceType: getAdvancementSourceKey(item), monsterIdentifier});
+}
+/**
+ * Get what an item is and comes from, as options for `constants.automations.getAutomationByIdentifier`.
+ * @param {Item5e} item  Item to read from.
+ * @returns {{type: string|undefined, featType: string|undefined, sourceType: string[], actorClasses: string[]|undefined}}
+ *                       `actorClasses` is only set when nothing says what granted the item.
+ * @example
+ * const automation = constants.automations.getAutomationByIdentifier(identifier, {rules, ...itemUtils.getAutomationCriteria(item)});
+ */
+function getAutomationCriteria(item) {
+    const criteria = {
+        type: item.documentName === 'Item' ? item.type : undefined,
+        featType: item.system?.type?.value,
+        sourceType: getSourceTypes(item)
+    };
+    if (item.actor && !getAdvancementSourceKey(item)) criteria.actorClasses = Object.values(item.actor.classes ?? {}).flatMap(classItem => [classItem, classItem.subclass]).filter(Boolean).map(({type, identifier}) => `${type}:${identifier}`);
+    return criteria;
 }
 /**
  * Get the item on the same actor that granted this one, found from {@link getAdvancementSourceKey}. A subclass source
@@ -660,6 +703,9 @@ export default {
     unhideActivities,
     rehideActivities,
     getAdvancementSourceKey,
+    getAutomationCriteria,
+    getSourceTypes,
+    normalizeSourceTypes,
     getAdvancementSourceItem,
     getEquipmentState,
     getItemDamageTypes,

@@ -1,4 +1,21 @@
 import {Logging} from '../lib/_module.mjs';
+/**
+ * Fetch entries without indexing their uuid. Foundry clears an indexed uuid once its document is loaded.
+ * @param {Function} wrapped        The system's fetch.
+ * @param {Function} documentClass  Document class to fetch entries of.
+ * @param {object} options          Fetch options.
+ * @returns {Promise<object[]>}
+ */
+async function fetchEntries(wrapped, documentClass, options) {
+    const {performCheck, uniqueKeys} = dnd5e.Filter;
+    const uuidFilters = options.filters?.filter(filter => uniqueKeys([filter]).has('uuid')) ?? [];
+    if (!uuidFilters.length) return await wrapped(documentClass, options);
+    const indexFields = new Set([...(options.indexFields ?? []), ...uniqueKeys(uuidFilters)]);
+    indexFields.delete('uuid');
+    const filters = options.filters.filter(filter => !uuidFilters.includes(filter));
+    const entries = await wrapped(documentClass, {...options, indexFields, filters});
+    return entries.filter(entry => performCheck(entry, uuidFilters));
+}
 async function fetch(wrapped, documentClass, options = {}) {
     const isCatRequest = Array.isArray(options.filters) && options.filters.some(f =>
         Object.hasOwn(f, '_exceptionIdentifiers') ||
@@ -6,7 +23,7 @@ async function fetch(wrapped, documentClass, options = {}) {
         Object.hasOwn(f, '_exceptionUuids') ||
         Object.hasOwn(f, '_allowedPacks')
     );
-    if (!isCatRequest) return wrapped(documentClass, options);
+    if (!isCatRequest) return await fetchEntries(wrapped, documentClass, options);
     let customPredicate = null;
     let allowedPacks = null;
     let exceptionUuids = null;
@@ -39,7 +56,7 @@ async function fetch(wrapped, documentClass, options = {}) {
         else
             options.filters = exceptionFilters;
     }
-    let results = await wrapped(documentClass, options);
+    let results = await fetchEntries(wrapped, documentClass, options);
     if (allowedPacks?.length) {
         const allowed = new Set(allowedPacks);
         const uuid = exceptionUuids?.length ? new Set(exceptionUuids) : {has: () => false};

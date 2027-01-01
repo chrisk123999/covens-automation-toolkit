@@ -1,5 +1,5 @@
 import {constants, Logging} from '../lib/_module.mjs';
-import {automationUtils, documentUtils, itemUtils} from '../utilities/_module.mjs';
+import {automationUtils} from '../utilities/_module.mjs';
 import * as integration from '../integration/_modules.mjs';
 async function updateHash(item, {create = false, remove = false} = {}) {
     const compendiumId = item.compendium?.metadata?.id;
@@ -15,40 +15,15 @@ async function updateHash(item, {create = false, remove = false} = {}) {
     Logging.addEntry(Logging.DEBUG, 'Updating document hash with: ' + hash + ' from ' + (oldHash ?? 'none'));
     await automationUtils.setDocumentHash(item, hash);
     if (create) {
-        constants.automations.registerAutomation({
-            uuid: item.uuid,
-            type: item.type,
-            source: compendiumId,
-            rules: documentUtils.getRules(item),
-            identifier: documentUtils.getIdentifier(item),
-            version: documentUtils.getVersion(item) ?? '0'
-        });
+        constants.automations.registerAutomation(constants.automations.getAutomationData(item, compendiumId));
     }
 }
-async function hashCompendium(compendium, {register = false} = {}) {
-    const index = await compendium.getIndex({
-        fields: [
-            'flags.cat.automation',
-            'system.source',
-            'system.identifier'
-        ]
-    });
+async function hashCompendium(compendium) {
+    const index = await compendium.getIndex({fields: ['flags.cat.automation']});
     const promises = [];
-    const documentType = compendium.metadata.type;
     index.forEach(entry => {
         promises.push((async () => {
             const oldHash = foundry.utils.getProperty(entry, 'flags.cat.automation.hash');
-            if (register) {
-                constants.automations.registerAutomation({
-                    uuid: entry.uuid,
-                    type: entry.type,
-                    source: compendium.metadata.id,
-                    sourceType: itemUtils.getAdvancementSourceKey(entry),
-                    identifier: documentUtils.getIdentifier(entry, {documentType}),
-                    version: documentUtils.getVersion(entry) ?? '0',
-                    rules: documentUtils.getRules(entry, {documentType})
-                });
-            }
             if (!oldHash && !compendium.locked) {
                 const item = await compendium.getDocument(entry._id);
                 if (!item) return;
@@ -88,7 +63,10 @@ async function registerCompendiums({startup = false} = {}) {
     }
     const compendiums = automationUtils.getAutomationSources({packsOnly: true}).map(id => game.packs.get(id)).filter(Boolean);
     await Promise.all(compendiums.map(async compendium => {
-        if (!sources.has(compendium.metadata.id)) await hashCompendium(compendium, {register: true});
+        const source = compendium.metadata.id;
+        if (sources.has(source)) return;
+        await constants.automations.registerAutomationCompendium(compendium, {source});
+        await hashCompendium(compendium);
     }));
 }
 export default {

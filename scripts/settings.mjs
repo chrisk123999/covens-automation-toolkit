@@ -33,6 +33,11 @@ function refreshDebugSettings() {
     Logging.refreshDebugSettings();
     devtools.refresh();
 }
+function refreshSheets() {
+    foundry.applications.instances.forEach(app => {
+        if (['Actor', 'Item'].includes(app.document?.documentName)) app.render();
+    });
+}
 const settings = {
     windowPositions: {
         type: Object,
@@ -124,10 +129,25 @@ const settings = {
         scope: 'client',
         menu: 'interface'
     },
-    hideActivitiesOnActorSheet: {
-        type: Boolean,
-        default: false,
-        menu: 'interface'
+    hideAutomationRowsPlayers: {
+        type: Array,
+        default: ['activities', 'effects'],
+        choices: {
+            activities: 'CAT.Settings.HideAutomationRowsPlayers.activities',
+            effects: 'CAT.Settings.HideAutomationRowsPlayers.effects'
+        },
+        menu: 'interface',
+        onChange: refreshSheets
+    },
+    hideAutomationRowsGM: {
+        type: Array,
+        default: [],
+        choices: {
+            activities: 'CAT.Settings.HideAutomationRowsGM.activities',
+            effects: 'CAT.Settings.HideAutomationRowsGM.effects'
+        },
+        menu: 'interface',
+        onChange: refreshSheets
     },
     diceSoNice: {
         type: Boolean,

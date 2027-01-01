@@ -50,8 +50,12 @@ export default class MedkitApp extends CatApp {
         this.#hydrateState();
     }
 
+    get #storedFlags() {
+        return this.#document._source?.flags?.cat ?? {};
+    }
+
     #hydrateState() {
-        this.#flags = foundry.utils.deepClone(this.#document.flags?.cat ?? {});
+        this.#flags = foundry.utils.deepClone(this.#storedFlags);
         this.#selectedSource = this.#document.flags ? (documentUtils.getSource(this.#document) ?? 'none') : 'none';
         this.#rulesValue = this.#document.system?.source?.rules ?? null;
         this.#statusesValue = this.#committedStatuses();
@@ -192,10 +196,9 @@ export default class MedkitApp extends CatApp {
     }
 
     get isDirty() {
-        const committedFlags = this.#document.flags?.cat ?? {};
         const committedSource = this.#document.flags ? (documentUtils.getSource(this.#document) ?? 'none') : 'none';
         const committedRules = this.#document.system?.source?.rules ?? null;
-        return !foundry.utils.equals(this.#flags, committedFlags)
+        return !foundry.utils.equals(this.#flags, this.#storedFlags)
             || this.#selectedSource !== committedSource
             || this.#rulesValue !== committedRules
             || !foundry.utils.equals(this.#statusesValue, this.#committedStatuses());
@@ -1137,9 +1140,9 @@ export default class MedkitApp extends CatApp {
         if (documentUtils.getVersion(this.#document) !== genericUtils.getProperty(this.#flags, 'automation.version')) return true;
         if (this.#rulesValue !== (this.#document.system?.source?.rules ?? null)) return true;
         if (this.#document.documentName !== 'Item') return false;
-        if (itemUtils.getAdvancementSourceKey(this.#document) !== genericUtils.getProperty(this.#flags, 'automation.sourceType')) return true;
-        if (this.#document.flags.cat?.automation?.aliases?.length !== genericUtils.getProperty(this.#flags, 'automation.aliases')?.length) return true;
-        return false;
+        const committed = this.#storedFlags.automation;
+        if (!foundry.utils.equals(itemUtils.normalizeSourceTypes(committed), itemUtils.normalizeSourceTypes(this.#flags.automation))) return true;
+        return !foundry.utils.equals(committed?.aliases ?? [], this.#flags.automation?.aliases ?? []);
     }
 
     async _commit() {
@@ -1451,7 +1454,7 @@ export default class MedkitApp extends CatApp {
         return (done, item) => progress.update({pct: done / total, message: _loc('CAT.MEDKIT.MassApply.Progress', {done, total, name: item.name})});
     }
 
-    #massApplyID(item) { return item.actor ? `${item.actor.id}|${item.id}` : item.id; }
+    #massApplyID(item) { return item.uuid.replaceAll('.', '|'); }
 
     static #rulesAutomations(item, rules) {
         return automationUtils.getMassApplyAutomations(item, {rules}).filter(automation => automation.rules === rules);
@@ -1735,7 +1738,8 @@ export default class MedkitApp extends CatApp {
             foundry.utils.setProperty(this.#flags, name.slice('flags.cat.'.length), value);
             if (!name.endsWith('.uuid')) return;
         } else if (name.startsWith('flags.cat.')) {
-            if (name.endsWith('aliases')) value = value.split(',').map(v => v.trim());
+            if (['flags.cat.automation.aliases', 'flags.cat.automation.sourceType'].includes(name)) value = value.split(',').map(v => v.trim()).filter(Boolean);
+            if (name === 'flags.cat.automation.sourceType') delete this.#flags.automation?.monsterIdentifier;
             foundry.utils.setProperty(this.#flags, name.slice('flags.cat.'.length), value);
             if (singleCombobox || inMultiCombobox || this.#hasDependentOptions(name) || name.endsWith('.manual')) { this.render(); return; }
             return;

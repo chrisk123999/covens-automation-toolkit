@@ -20,16 +20,9 @@ function getCurrentAutomation(item) {
     const identifier = documentUtils.getIdentifier(item);
     const rules = documentUtils.getRules(item);
     const source = documentUtils.getSource(item);
-    const type = item.type;
-    const sourceType = itemUtils.getAdvancementSourceKey(item);
-    const monsterIdentifier = documentUtils.getMonsterIdentifier(item);
-    const featType = documentUtils.getMatchFeatType(item);
     if (!identifier || !rules) return;
-    if (!source) {
-        const allAutomations = constants.automations.getAutomationByIdentifier(identifier, {rules, multiple: true, type, featType, monsterIdentifier, sourceType});
-        return allAutomations.find(automation => automation.uuid === item.uuid);
-    }
-    return constants.automations.getAutomationByIdentifier(identifier, {rules, source, monsterIdentifier, type, featType, sourceType});
+    if (!source) return constants.automations.automations.get(item.uuid);
+    return constants.automations.getAutomationByIdentifier(identifier, {rules, source, ...itemUtils.getAutomationCriteria(item)});
 }
 /**
  * Whether the item is the registered automation's own source document, rather than a copy an automation was applied to.
@@ -94,7 +87,7 @@ function getItemAutomationStatus(item) {
     const automation = getCurrentAutomation(item);
     if (getStoredHash(item) || automation) {
         if (!isUpToDate(item, {automation})) return constants.automationStatus.OUTDATED;
-        if (automation?.config) return constants.automationStatus.CONFIGURABLE;
+        if (Object.keys(automation?.config ?? {}).length) return constants.automationStatus.CONFIGURABLE;
         return constants.automationStatus.UP_TO_DATE;
     }
     if (getMassApplyAutomations(item).length) return constants.automationStatus.AVAILABLE;
@@ -126,7 +119,7 @@ function isUpToDate(item, {automation} = {}) {
     return true;
 }
 /**
- * Every registered automation matching the item's identifier, across all sources and in registration order. Items
+ * Every registered automation matching the item's identifier, across all sources and most specific first. Items
  * without rules match every rules version.
  * @param {Item5e} item                        Item to look up.
  * @param {object} [options]                   Additional options.
@@ -138,9 +131,7 @@ function isUpToDate(item, {automation} = {}) {
  */
 function getAvailableAutomations(item, {excludeSources = [], rules = documentUtils.getRules(item) ?? 'all'} = {}) {
     const identifier = documentUtils.getIdentifier(item);
-    const type = item.type;
-    const sourceType = itemUtils.getAdvancementSourceKey(item);
-    return constants.automations.getAutomationByIdentifier(identifier, {rules, multiple: true, type, featType: documentUtils.getMatchFeatType(item), excludeSources, sourceType, monsterIdentifier: documentUtils.getMonsterIdentifier(item)});
+    return constants.automations.getAutomationByIdentifier(identifier, {rules, multiple: true, excludeSources, ...itemUtils.getAutomationCriteria(item)});
 }
 /**
  * Read one automation config value from a document. Falls back to the default registered on the matching automation, or
@@ -631,13 +622,40 @@ async function updateItems(entries, {skipEvent, massApply = false, onProgress} =
     }
     return prepared.map(entry => entry.item);
 }
+/**
+ * Carry the limited uses a spell was granted with over to its automation: the free casting activities the system adds
+ * next to a spell slot, or the item uses its own activities spend. Does nothing when the automation spends item uses
+ * itself.
+ * @param {object} documentData     Item data of the automation, mutated in place.
+ * @param {object} oldDocumentData  Item data before the update.
+ */
+function keepGrantedUses(documentData, oldDocumentData) {
+    if (!oldDocumentData.system.uses?.max) return;
+    const spendsUses = activity => activity.consumption?.targets?.some(target => target.type === 'itemUses' && !target.target);
+    const activities = documentData.system.activities;
+    if (!activities || Object.values(activities).some(spendsUses)) return;
+    const getCasts = data => Object.values(data).filter(activity => activity.type !== 'forward' && activity.consumption?.spellSlot);
+    const casts = getCasts(activities);
+    if (!casts.length) return;
+    const oldActivities = Object.values(oldDocumentData.system.activities ?? {});
+    const oldCasts = getCasts(oldActivities);
+    oldActivities.filter(activity => activity.type === 'forward' && !activity.forward.item && spendsUses(activity)).forEach(activity => {
+        const index = oldCasts.findIndex(cast => [cast._id, cast.identifier].includes(activity.forward.activity));
+        activities[activity._id] = {...activity, forward: {...activity.forward, activity: (casts[index] ?? casts[0])._id}};
+    });
+    const limited = oldActivities.find(activity => activity.type !== 'forward' && spendsUses(activity));
+    if (!limited) return;
+    casts.forEach(({consumption}) => {
+        consumption.spellSlot = limited.consumption.spellSlot;
+        consumption.targets = [...(consumption.targets ?? []), ...limited.consumption.targets.filter(target => target.type === 'itemUses' && !target.target)];
+    });
+}
 async function prepareItemUpdate(item, {source, rules}) {
     if (isReplaced(item)) return;
     let automation;
     const identifier = documentUtils.getIdentifier(item);
     if (source) {
-        const sourceType = itemUtils.getAdvancementSourceKey(item);
-        automation = constants.automations.getAutomationByIdentifier(identifier, {rules, source, monsterIdentifier: documentUtils.getMonsterIdentifier(item), type: item.type, featType: documentUtils.getMatchFeatType(item), sourceType});
+        automation = constants.automations.getAutomationByIdentifier(identifier, {rules, source, ...itemUtils.getAutomationCriteria(item)});
     } else {
         automation = getAppliedOrPreferredAutomation(item);
     }
@@ -653,6 +671,7 @@ async function prepareItemUpdate(item, {source, rules}) {
         const fieldValue = genericUtils.getProperty(oldDocumentData, field);
         if (fieldValue) genericUtils.setProperty(documentData, field, fieldValue);
     });
+    if (item.type === 'spell') keepGrantedUses(documentData, oldDocumentData);
     if (['2014', '2024'].includes(automation.rules)) genericUtils.setProperty(documentData, 'system.source.rules', automation.rules);
     const description = genericUtils.getProperty(documentData, 'system.description.value') ?? '';
     const resolved = game.settings.get('cat', 'fixDescriptionEnrichers') ? itemUtils.resolveDescriptionEnrichers(description, item) : description;
@@ -823,6 +842,7 @@ async function getDataIssues(item) {
     if (!sourceDocument) return [];
     const itemData = item.toObject();
     const sourceData = sourceDocument.toObject();
+    if (item.type === 'spell') keepGrantedUses(sourceData, itemData);
     const usesOf = uses => ({max: uses?.max ?? '', recovery: (uses?.recovery ?? []).map(({period, type, formula}) => ({period, type, formula: formula ?? ''}))});
     const changesOf = effect => (effect.changes ?? effect.system?.changes ?? []).map(({_id, ...change}) => change);
     const issues = new Set();
@@ -871,7 +891,8 @@ function getDocumentHash(document) {
         delete effect.img;
         delete effect._stats;
     });
-    const keepPaths = constants.getItemKeepPaths({spell: document.type === 'spell'});
+    if ('ability' in documentData.system) documentData.system.ability = '';
+    const keepPaths = constants.getItemKeepPaths({spell: document.type === 'spell'}).filter(path => path !== 'system.ability');
     const deletions = {};
     for (const path of keepPaths) deletions[path] = _del;
     deletions['flags.cat.automation'] = _del;
