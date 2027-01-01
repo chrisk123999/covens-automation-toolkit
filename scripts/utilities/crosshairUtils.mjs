@@ -100,6 +100,8 @@ function drawRange(center, radius) {
  *                                                         as the size.
  * @param {Point} [options.centerpoint]                    Measure from here instead of the token's center, skipping the
  *                                                         token's width compensation.
+ * @param {foundry.documents.TokenDocument} [options.rangeToken] Measure from the nearest space of this token instead of
+ *                                                         from `token`.
  * @param {boolean} [options.drawBoundries]                Draw the range boundary. Defaults to true.
  * @param {boolean} [options.checkOverlap]                 Block a placement overlapping a token within one size
  *                                                         category of this one. Defaults to true.
@@ -124,7 +126,7 @@ function drawRange(center, radius) {
  * if (result.cancelled) return;
  * const {x, y} = result;
  */
-async function aimCrosshair({token, maxRange, crosshairsConfig, centerpoint, drawBoundries = true, checkOverlap = true, customCallbacks, trackDistance = true, fudgeDistance = 0, validityFunctions = [], getElevation, ringElevation, ignoreWalls = false} = {}) {
+async function aimCrosshair({token, maxRange, crosshairsConfig, centerpoint, rangeToken, drawBoundries = true, checkOverlap = true, customCallbacks, trackDistance = true, fudgeDistance = 0, validityFunctions = [], getElevation, ringElevation, ignoreWalls = false} = {}) {
     const tokenImg = token?.texture?.src;
     crosshairsConfig = crosshairsConfig || {icon: tokenImg};
     const baseIcon = crosshairsConfig.icon ?? Crosshairs.defaultCrosshairsConfig().icon;
@@ -133,7 +135,8 @@ async function aimCrosshair({token, maxRange, crosshairsConfig, centerpoint, dra
     const rangeLabel = maxRange ? distanceUtils.formatDistance(canvas.scene, distanceUtils.toFeet(canvas.scene, maxRange)) : '';
     fudgeDistance = distanceUtils.convertDistance(canvas.scene, fudgeDistance);
     const squareGrid = canvas.grid.type === CONST.GRID_TYPES.SQUARE;
-    const cellEdge = squareGrid ? canvas.grid.distance * (centerpoint ? 1 : token.width) / 2 : 0;
+    centerpoint ??= rangeToken?.getCenterPoint();
+    const cellEdge = squareGrid ? canvas.grid.distance * (rangeToken?.width ?? (centerpoint ? 1 : token.width)) / 2 : 0;
     if (!centerpoint && !squareGrid) {
         const actualHalf = token.width / 2;
         widthAdjust += canvas.grid.distance * Math.floor(actualHalf);
@@ -142,7 +145,8 @@ async function aimCrosshair({token, maxRange, crosshairsConfig, centerpoint, dra
     const fromToken = !centerpoint;
     centerpoint = centerpoint ?? token.getCenterPoint();
     const origin = {x: centerpoint.x, y: centerpoint.y, elevation: token.elevation};
-    const occupied = squareGrid && fromToken && crosshairsConfig.size ? token.getOccupiedGridSpaceOffsets().map(offset => canvas.grid.getCenterPoint(offset)) : undefined;
+    const spaceToken = rangeToken ?? (fromToken && crosshairsConfig.size ? token : undefined);
+    const occupied = squareGrid && spaceToken ? spaceToken.getOccupiedGridSpaceOffsets().map(offset => canvas.grid.getCenterPoint(offset)) : undefined;
     const span = occupied && {
         minX: Math.min(...occupied.map(point => point.x)),
         maxX: Math.max(...occupied.map(point => point.x)),

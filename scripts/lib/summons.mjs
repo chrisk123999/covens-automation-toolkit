@@ -85,8 +85,17 @@ export class SummonsManager {
             this.#creatingOwnerFolders.delete(actor.uuid);
         }
     }
+    async #pickTokenImage(sourceActor) {
+        const images = game.user.hasPermission('FILES_BROWSE') ? await sourceActor.getTokenImages() : await queryUtils.query('getTokenImages', queryUtils.gmUser(), {uuid: sourceActor.uuid});
+        return images?.length ? images[Math.floor(Math.random() * images.length)] : sourceActor.img;
+    }
     async #prepareSidebarActor(summon, created = game.time.worldTime, {avatarImg, tokenImg, name, updates, animation, disposition, sourceDocument, sounds, items = [], size, scale, lockRotation, ring} = {}) {
-        const actorData = (await summon.getSourceActor()).toObject();
+        const sourceActor = await summon.getSourceActor();
+        const actorData = sourceActor.toObject();
+        if (actorData.prototypeToken.randomImg) {
+            actorData.prototypeToken.randomImg = false;
+            if (!tokenImg) actorData.prototypeToken.texture.src = await this.#pickTokenImage(sourceActor);
+        }
         delete actorData._id;
         delete actorData.sort;
         updates ??= {};
@@ -126,7 +135,7 @@ export class SummonsManager {
         actorData.folder = (await this.#getOwnerFolder(summon.owner)).id;
         genericUtils.setProperty(actorData, 'flags.cat.summon', {
             owner: summon.owner.uuid,
-            sourceActor: (await summon.getSourceActor()).uuid,
+            sourceActor: sourceActor.uuid,
             created,
             duration: summon.duration,
             animation,
@@ -286,6 +295,11 @@ export class SummonsManager {
             this.#deletingActors.delete(actorId);
         }
     }
+    async #leaveDeletedRegions(scene, tokens) {
+        const updates = tokens.filter(token => token._source._regions.some(id => !scene.regions.has(id)))
+            .map(token => ({_id: token.id, _regions: token._source._regions.filter(id => scene.regions.has(id))}));
+        if (updates.length) await documentUtils.updateEmbeddedDocuments(scene, 'Token', updates, {diff: false, noHook: true});
+    }
     async #deleteSummon(summon, actorId, {preAnimation, postAnimation} = {}) {
         await summonEvents.preDelete(summon);
         await summonBag.returnItems(summon);
@@ -296,8 +310,10 @@ export class SummonsManager {
         ]);
         await Promise.all([...orphans].map(document => documentUtils.deleteDocument(document)));
         await Promise.all(game.scenes.map(async scene => {
-            const tokenIds = scene.tokens.filter(token => token.actorId === actorId).map(token => token.id);
-            if (!tokenIds.length) return;
+            const summonTokens = scene.tokens.filter(token => token.actorId === actorId);
+            if (!summonTokens.length) return;
+            await this.#leaveDeletedRegions(scene, summonTokens);
+            const tokenIds = summonTokens.map(token => token.id);
             if (scene === canvas?.scene) {
                 const tokens = actorUtils.getTokens(summon.actor);
                 return Promise.all(tokens.map(token => this.removeSummon(summon, {token, preAnimation, postAnimation})));
@@ -390,7 +406,7 @@ export class SummonsManager {
         return this.summons.filter(summon => summon.ownerUuid === actor.uuid);
     }
     getSummonData(actor) {
-        return this.#summons.get(actor.id);
+        return this.#summons.get(actor?.id);
     }
     getSummonsBySource(document) {
         if (!document) return [];

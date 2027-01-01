@@ -751,6 +751,25 @@ function setActivity(workflow, activityData) {
     setItem(workflow, workflow.item.clone({['system.activities.' + workflow.activity.id]: activityData}, {keepId: true}));
 }
 /**
+ * Replace the workflow's attack roll, or keep a roll whose dice changed. Whether it is a critical hit or a fumble follows
+ * the new dice, which MidiQOL's own `setAttackRoll` leaves as they were.
+ * @param {MidiQOL.Workflow} workflow              Workflow in progress.
+ * @param {dnd5e.dice.D20Roll} roll                Evaluated roll to use.
+ * @returns {Promise<void>}
+ * @example
+ * await workflowUtils.setAttackRoll(workflow, await workflow.attackRoll.reroll());
+ */
+async function setAttackRoll(workflow, roll) {
+    await workflow.setAttackRoll(roll);
+    const {critical, fumble} = workflow.tracker;
+    for (const [tracker, type, source] of [[critical, 'CRIT', 'naturalCrit'], [fumble, 'FUMBLE', 'naturalFumble']]) {
+        tracker.restore({...tracker.get, natural: false});
+        delete workflow.attackAttribution[type]?.[source];
+        roll.options.attributions &&= roll.options.attributions.filter(attribution => attribution.source !== source);
+    }
+    await workflow.processAttackRoll();
+}
+/**
  * Add a formula to the workflow's attack roll after it has been rolled, through {@link rollUtils.addToRoll}. Any dice
  * in the formula are rolled.
  * @param {MidiQOL.Workflow} workflow  Workflow in progress.
@@ -1263,6 +1282,7 @@ export default {
     getRange,
     setActivity,
     setItem,
+    setAttackRoll,
     bonusAttack,
     addAttackRollPart,
     expandAttackCriticalRange,

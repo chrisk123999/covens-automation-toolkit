@@ -1,7 +1,7 @@
 import {regionEvents} from '../events/_module.mjs';
 import {effects, movement as movementHandler, regions} from '../handlers/_module.mjs';
 import {constants, Events} from '../lib/_module.mjs';
-import {actorUtils, genericUtils, queryUtils, regionUtils} from '../utilities/_module.mjs';
+import {actorUtils, genericUtils, regionUtils, tokenUtils} from '../utilities/_module.mjs';
 function trailWaypoints(token, follower, movement) {
     const grid = token.parent.grid.size;
     const toCenter = (point, doc) => ({x: point.x + doc.width * grid / 2, y: point.y + doc.height * grid / 2, elevation: point.elevation});
@@ -56,8 +56,7 @@ async function moveFollowers(token, movement, action, {teleport} = {}) {
         const riding = rides(follower);
         const options = {constrainOptions: {ignoreTokens: true, ignoreWalls: riding}, cat: {movement: {follow: true}}};
         const waypoints = riding ? rideWaypoints(follower, movement.origin, movement.passed.waypoints, teleport ? action : 'catForce') : trailWaypoints(token, follower, movement);
-        if (queryUtils.hasPermission(follower, game.user.id)) return follower.move(waypoints, options);
-        return queryUtils.query('moveToken', queryUtils.gmUser(), {uuid: follower.uuid, waypoints, options});
+        return tokenUtils.moveToken(follower, waypoints, options);
     }));
 }
 async function moveToken(token, movement, options, user) {
@@ -148,8 +147,7 @@ function preMoveToken(token, movement, options) {
         const offset = {x: mount.x - movement.origin.x, y: mount.y - movement.origin.y, elevation: mount.elevation - movement.origin.elevation};
         const waypoints = [...movement.passed.waypoints, ...movement.pending.waypoints].filter(point => !point.intermediate).map(point => ({...mount.getSnappedPosition({x: point.x + offset.x, y: point.y + offset.y}), elevation: point.elevation + offset.elevation, action: point.action}));
         const moveOptions = {method: movement.method, autoRotate: movement.autoRotate, showRuler: movement.showRuler};
-        if (queryUtils.hasPermission(mount, game.user.id)) mount.move(waypoints, moveOptions);
-        else queryUtils.query('moveToken', queryUtils.gmUser(), {uuid: mount.uuid, waypoints, options: moveOptions});
+        tokenUtils.moveToken(mount, waypoints, moveOptions);
     }
     return false;
 }

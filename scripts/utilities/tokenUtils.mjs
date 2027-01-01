@@ -179,7 +179,46 @@ function findNearby(token, range, {disposition = 'all', includeIncapacitated = t
     return nearby.concat(hidden);
 }
 /**
- * Move a token along a path, delegating to a GM when the user lacks permission.
+ * Whether walls let a token move in a straight line between two positions. Always true for teleports and on gridless
+ * scenes.
+ * @param {foundry.documents.TokenDocument} token    The token that would move.
+ * @param {Point} origin                             Top-left position the move starts from.
+ * @param {object} waypoint                          Waypoint the move ends at.
+ * @param {object} [options]                         Additional options.
+ * @param {object} [options.constrainOptions]        Passed to `Token#constrainMovementPath`.
+ * @param {boolean} [options.wholeSpace]             Test every grid space the token takes instead of only its center.
+ * @returns {boolean}
+ */
+function canReach(token, origin, waypoint, {constrainOptions, wholeSpace} = {}) {
+    const grid = token.parent.grid;
+    if (!token.object || grid.isGridless || CONFIG.Token.movement.actions[waypoint.action ?? token.movementAction]?.teleport) return true;
+    const isOpen = (from, to) => !token.object.constrainMovementPath([from, to], {...constrainOptions, preview: false})[1];
+    const start = {x: origin.x, y: origin.y, elevation: origin.elevation ?? token.elevation};
+    if (!isOpen(start, waypoint)) return false;
+    if (!wholeSpace) return true;
+    const spaces = new Map(token.getOccupiedGridSpaceOffsets(start).map(({i, j}) => [i + '.' + j, grid.getTopLeftPoint({i, j})]));
+    if (spaces.size < 2) return true;
+    const size = {width: 1, height: 1};
+    return Array.from(spaces.values()).every(({x, y}) => isOpen({...start, ...size, x, y}, {...waypoint, ...size, x: x + waypoint.x - start.x, y: y + waypoint.y - start.y}));
+}
+/**
+ * Positions on the line between two points, one grid space apart and snapped to the grid, farthest first. The end
+ * point itself and the start are left out.
+ * @param {foundry.documents.TokenDocument} token  The token that would move.
+ * @param {Point} origin                           Top-left position the line starts from.
+ * @param {Point} destination                      Top-left position the line ends at.
+ * @returns {Point[]}
+ */
+function getStops(token, origin, destination) {
+    const [dx, dy] = [destination.x - origin.x, destination.y - origin.y];
+    const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / token.parent.grid.size);
+    return Array.from({length: Math.max(steps - 1, 0)}, (_, i) => (steps - 1 - i) / steps)
+        .map(part => token.getSnappedPosition({x: origin.x + (dx * part), y: origin.y + (dy * part)}))
+        .map(({x, y}) => ({x, y}));
+}
+/**
+ * Move a token along a path, delegating to a GM when the user lacks permission. A token that meets a wall stops in the
+ * last grid space before it.
  * @param {foundry.documents.TokenDocument} token  Token to read from.
  * @param {object[]} waypoints                     Positions to move through, in order.
  * @param {object} [options]                       Passed to {@link foundry.documents.TokenDocument#move}.
@@ -194,6 +233,21 @@ async function moveToken(token, waypoints, options = {}) {
         const [path] = token.object.constrainMovementPath([origin, ...waypoints], {...constrainOptions, preview: false});
         const moved = waypoint => waypoint.x !== token.x || waypoint.y !== token.y || (waypoint.elevation ?? token.elevation) !== token.elevation || (waypoint.level ?? token.level) !== token.level;
         if (!path.some(waypoint => !waypoint.intermediate && moved(waypoint))) return;
+        const reached = [];
+        for (const waypoint of waypoints) {
+            const from = reached.at(-1) ?? origin;
+            const to = {...waypoint, x: waypoint.x ?? from.x, y: waypoint.y ?? from.y};
+            const isVertical = to.x === from.x && to.y === from.y;
+            if (isVertical || canReach(token, from, to, {constrainOptions})) {
+                reached.push(to);
+                continue;
+            }
+            const stop = getStops(token, from, to).find(point => canReach(token, from, {...to, ...point}, {constrainOptions}));
+            if (stop) reached.push({...to, ...stop});
+            break;
+        }
+        if (!reached.some(moved)) return;
+        waypoints = reached;
     }
     const startLevel = token.level;
     const hasPermission = queryUtils.hasPermission(token, game.user.id);
@@ -385,6 +439,8 @@ function drawAllowedPoints(points) {
  * @param {number} [options.range]                                Maximum distance in feet.
  * @param {Point} [options.centerpoint]                           Measure the crosshair range from here instead of the
  *                                                                token's center.
+ * @param {foundry.documents.TokenDocument} [options.rangeToken]  Measure the crosshair range from this token's space
+ *                                                                instead of from `token`.
  * @param {object} [options.crosshairsConfig]                     Passed to {@link crosshairUtils.aimCrosshair}.
  * @param {boolean} [options.requireSight]                        Only allow spaces the token can see. Defaults to true.
  * @param {boolean} [options.ignoreWalls]                         Allow spaces that walls block from the token. Defaults
@@ -401,7 +457,8 @@ function drawAllowedPoints(points) {
  * const destination = await tokenUtils.aimDestination(token, {range: 30});
  * if (!destination) return;
  */
-async function aimDestination(token, {range, centerpoint, crosshairsConfig, requireSight = true, ignoreWalls = false, allowedPoints, sightToken} = {}) {
+async function aimDestination(token, {range, centerpoint, rangeToken, crosshairsConfig, requireSight = true, ignoreWalls = false, allowedPoints, sightToken} = {}) {
+    centerpoint ??= rangeToken?.getCenterPoint();
     const startView = canvas.level?.id;
     const reachable = reachableSurfaces(token, range, {origin: centerpoint ? {elevation: token.elevation, ...centerpoint} : undefined});
     let targetLevel = token.level;
@@ -431,6 +488,7 @@ async function aimDestination(token, {range, centerpoint, crosshairsConfig, requ
         if (allowedPoints) highlight = drawAllowedPoints(allowedPoints);
         const result = await crosshairUtils.aimCrosshair({
             centerpoint,
+            rangeToken,
             token,
             crosshairsConfig,
             maxRange: range,
@@ -460,8 +518,8 @@ async function aimDestination(token, {range, centerpoint, crosshairsConfig, requ
  */
 async function aimDestinationAs(userId, token, options) {
     if (!userId || userId === game.user.id) return await aimDestination(token, options);
-    const {sightToken, ...rest} = options ?? {};
-    return await queryUtils.query('aimDestination', game.users.get(userId), {uuid: token.uuid, sightTokenUuid: sightToken?.uuid, ...rest}, 300000);
+    const {sightToken, rangeToken, ...rest} = options ?? {};
+    return await queryUtils.query('aimDestination', game.users.get(userId), {uuid: token.uuid, sightTokenUuid: sightToken?.uuid, rangeTokenUuid: rangeToken?.uuid, ...rest}, 300000);
 }
 /**
  * Teleport a token with the `displace` movement action, prompting a destination crosshair through
@@ -476,6 +534,8 @@ async function aimDestinationAs(userId, token, options) {
  *                                                                 prompt.
  * @param {Point} [options.centerpoint]                            Measure the crosshair range from here instead of from
  *                                                                 `token`.
+ * @param {foundry.documents.TokenDocument} [options.rangeToken]  Measure the crosshair range from this token's space
+ *                                                                 instead.
  * @param {Animations['Animation']} [options.animation]            Animation data (see `Animations.Animation`).
  * @param {object} [options.options]                               Passed to the animation's pre and post macros.
  * @param {number} [options.range]                                 Maximum distance in feet. Defaults to 30.
@@ -500,18 +560,18 @@ async function aimDestinationAs(userId, token, options) {
  * @example
  * await tokenUtils.teleportToken(workflow.token.document, {range: 30, requireSight: false, ignoreWalls: true});
  */
-async function teleportToken(token, {destination, centerpoint, animation, options = {}, range = 30, elevation, level, requireSight = true, followers = [], followerRange = 10, userId, ignoreWalls = false, allowedPoints, sightToken, antimagic = 'fail'} = {}) {
+async function teleportToken(token, {destination, centerpoint, rangeToken, animation, options = {}, range = 30, elevation, level, requireSight = true, followers = [], followerRange = 10, userId, ignoreWalls = false, allowedPoints, sightToken, antimagic = 'fail'} = {}) {
     if (antimagic && actorUtils.hasAntimagic(token.actor)) return warnAntimagic(token);
     const aimed = !destination;
     if (aimed) {
         const result = await new Events.MovementEvent(token, constants.movementPasses.aimTeleport, {range, animation, teleport: true}).run();
         if (result) return;
-        destination = await aimDestinationAs(userId, token, {range, centerpoint, requireSight, ignoreWalls: true, allowedPoints, sightToken});
+        destination = await aimDestinationAs(userId, token, {range, centerpoint, rangeToken, requireSight, ignoreWalls: true, allowedPoints, sightToken});
     }
     while (antimagic && destination && !destination.cancelled && isAntimagicDestination(token, {...destination, elevation: elevation ?? destination.elevation, level: level ?? destination.level})) {
         warnAntimagic(token);
         if (antimagic !== 'reaim' || !aimed) return;
-        destination = await aimDestinationAs(userId, token, {range, centerpoint, requireSight, ignoreWalls: true, allowedPoints, sightToken});
+        destination = await aimDestinationAs(userId, token, {range, centerpoint, rangeToken, requireSight, ignoreWalls: true, allowedPoints, sightToken});
     }
     if (!destination || destination.cancelled) return;
     const result = await new Events.MovementEvent(token, constants.movementPasses.preTeleport, {destination, animation, range, teleport: true}).run();
@@ -577,7 +637,8 @@ function isAntimagicDestination(token, {x, y, elevation, level}) {
 }
 /**
  * Force a token to a new position, prompting a destination crosshair through {@link aimDestinationAs} when none is
- * given. Runs the `displace` movement pass, and a truthy result cancels the move. Walls still block the movement.
+ * given. Runs the `displace` movement pass, and a truthy result cancels the move. When a wall is in the way, the token
+ * stops at the last free space its whole space can reach.
  * @param {foundry.documents.TokenDocument} token                  Token to move.
  * @param {object} [options]                                       Additional options.
  * @param {Crosshairs} [options.destination]                       Crosshair result or top-left point to move to (see
@@ -585,6 +646,8 @@ function isAntimagicDestination(token, {x, y, elevation, level}) {
  *                                                                 prompt.
  * @param {Point} [options.centerpoint]                            Measure the crosshair range from here instead of from
  *                                                                 `token`.
+ * @param {foundry.documents.TokenDocument} [options.rangeToken]   Measure the crosshair range from this token's space
+ *                                                                 instead of from `token`.
  * @param {Animations['Animation']} [options.animation]            Animation data (see `Animations.Animation`).
  * @param {foundry.documents.TokenDocument} [options.sourceToken]  Token causing the movement.
  * @param {MovementAction} [options.action]                        Movement action. Defaults to `catForce`, which does
@@ -600,25 +663,23 @@ function isAntimagicDestination(token, {x, y, elevation, level}) {
  * @example
  * await tokenUtils.displaceToken(target, {sourceToken: token, range: 5});
  */
-async function displaceToken(token, {sourceToken, destination, centerpoint, animation, range = 5, action = 'catForce', elevation, level, requireSight = false, userId} = {}) {
-    destination ??= await aimDestinationAs(userId, token, {range, centerpoint, requireSight});
+async function displaceToken(token, {sourceToken, destination, centerpoint, rangeToken, animation, range = 5, action = 'catForce', elevation, level, requireSight = false, userId} = {}) {
+    destination ??= await aimDestinationAs(userId, token, {range, centerpoint, rangeToken, requireSight});
     if (!destination || destination.cancelled) return;
     const result = await new Events.MovementEvent(token, constants.movementPasses.displace, {sourceToken, animation, action, destination, range}).run();
     if (result) return;
     const preAnimation = animation?.macros?.preAnimation;
     if (preAnimation) await preAnimation(token, {sourceToken, destination});
-    await moveToken(token, [
-        {
-            x: destination.x,
-            y: destination.y,
-            ...heightAndLevel(token, {elevation: elevation ?? destination.elevation, level: level ?? destination.level}),
-            action
-        }
-    ],{
-        constrainOptions: {
-            ignoreWalls: false
-        }
-    });
+    const waypoint = {
+        x: destination.x,
+        y: destination.y,
+        ...heightAndLevel(token, {elevation: elevation ?? destination.elevation, level: level ?? destination.level}),
+        action
+    };
+    const reaches = point => canReach(token, token, {...waypoint, ...point}, {constrainOptions: {ignoreTokens: true}, wholeSpace: true});
+    const isVertical = waypoint.x === token.x && waypoint.y === token.y;
+    const stop = isVertical || reaches() ? waypoint : getStops(token, token, waypoint).find(point => isOnCanvas(token, point) && !isOccupied(token, point) && reaches(point));
+    if (stop) await moveToken(token, [{...waypoint, x: stop.x, y: stop.y}], {constrainOptions: {ignoreWalls: false}});
     const postAnimation = animation?.macros?.postAnimation;
     if (postAnimation) await postAnimation(token, {sourceToken, destination, action});
 }
@@ -673,9 +734,21 @@ function isOccupied(token, {x, y}) {
     return token.parent.tokens.some(other => other !== token && !other.hidden && rect.intersects(new PIXI.Rectangle(other.x, other.y, other.width * size, other.height * size)));
 }
 /**
+ * Whether the whole space a token would take at a position is on the canvas.
+ * @param {foundry.documents.TokenDocument} token  The token that would move.
+ * @param {Point} position                         Top-left position to test.
+ * @returns {boolean}
+ */
+function isOnCanvas(token, {x, y}) {
+    const {rect} = token.parent.dimensions;
+    const size = token.parent.grid.size;
+    return x >= rect.left && y >= rect.top && x + (token.width * size) <= rect.right && y + (token.height * size) <= rect.bottom;
+}
+/**
  * Push a token in a straight line, or pull it with a negative distance. Runs the `slide` movement pass first: a `0`
  * result cancels the push and other numeric results are added to the distance in feet. The token stops at the farthest
- * space along the line that no other visible token occupies, and walls still block the movement.
+ * space along the line that is on the canvas, that no other visible token occupies and that its whole space can reach
+ * without crossing a wall.
  * @param {foundry.documents.TokenDocument} token      Token to push.
  * @param {object} [options]                           Additional options.
  * @param {foundry.canvas.geometry.Ray} [options.ray]  Direction of the push. Takes priority over `sourceToken`.
@@ -714,10 +787,11 @@ async function slideToken(token, {sourceToken, distance = 5, ray, action = 'catF
     }
     if (token.parent.grid.isSquare) angle = Math.round(angle / (Math.PI / 4)) * (Math.PI / 4);
     const step = gridDistance * Math.sign(travelled);
+    const constrainOptions = {ignoreTokens: true};
     let targetPoint;
     for (let travel = travelled; Math.abs(travel) > 0; travel -= step) {
         const point = token.getSnappedPosition(token.parent.grid.getTranslatedPoint({x: token.x, y: token.y}, Math.toDegrees(angle), travel));
-        if (!isOccupied(token, point)) {
+        if (isOnCanvas(token, point) && !isOccupied(token, point) && canReach(token, token, {x: point.x, y: point.y, action}, {constrainOptions, wholeSpace: true})) {
             targetPoint = point;
             break;
         }

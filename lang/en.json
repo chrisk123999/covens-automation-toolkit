@@ -1555,7 +1555,8 @@
                 "UndoPanel": "Remove the last panel",
                 "AddFlat": "Add a flat panel",
                 "FlatHeight": "Raise or lower the flat panel",
-                "ToggleFlat": "Switch between upright and flat panels"
+                "ToggleFlat": "Switch between upright and flat panels",
+                "TurnFlat": "Turn the flat panel"
             },
             "Sides": {
                 "Inside": "Inside",

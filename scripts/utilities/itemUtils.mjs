@@ -331,16 +331,19 @@ function getSourceTypes(item) {
 /**
  * Get what an item is and comes from, as options for `constants.automations.getAutomationByIdentifier`.
  * @param {Item5e} item  Item to read from.
- * @returns {{type: string|undefined, featType: string|undefined, sourceType: string[]}}
+ * @returns {{type: string|undefined, featType: string|undefined, sourceType: string[], actorClasses: string[]|undefined}}
+ *                       `actorClasses` is only set when nothing says what granted the item.
  * @example
  * const automation = constants.automations.getAutomationByIdentifier(identifier, {rules, ...itemUtils.getAutomationCriteria(item)});
  */
 function getAutomationCriteria(item) {
-    return {
+    const criteria = {
         type: item.documentName === 'Item' ? item.type : undefined,
         featType: item.system?.type?.value,
         sourceType: getSourceTypes(item)
     };
+    if (item.actor && !getAdvancementSourceKey(item)) criteria.actorClasses = Object.values(item.actor.classes ?? {}).flatMap(classItem => [classItem, classItem.subclass]).filter(Boolean).map(({type, identifier}) => `${type}:${identifier}`);
+    return criteria;
 }
 /**
  * Get the item on the same actor that granted this one, found from {@link getAdvancementSourceKey}. A subclass source

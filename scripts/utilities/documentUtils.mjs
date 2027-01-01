@@ -115,7 +115,8 @@ function getSavedCastData(document) {
     };
 }
 /**
- * Delete embedded documents. A user who doesn't own the document, or its actor, sends the deletion to a GM.
+ * Delete embedded documents. A user who doesn't own the document, or its actor, sends the deletion to a GM. Documents that
+ * are already gone, or already being deleted, are skipped.
  * @param {foundry.abstract.Document} document                Parent of the documents to delete.
  * @param {string} type                                       Embedded document name, such as `ActiveEffect`.
  * @param {string[]} ids                                      Ids of the embedded documents to delete.
@@ -130,7 +131,16 @@ async function deleteEmbeddedDocuments(document, type, ids, {forceGM = false, op
     const hasPermission = queryUtils.hasPermission(document, game.user.id);
     let documents;
     if (hasPermission && !forceGM) {
-        documents = await document.deleteEmbeddedDocuments(type, ids, options);
+        const existing = ids.map(id => document.getEmbeddedCollection(type).get(id)).filter(i => i);
+        const pending = existing.map(i => pendingDeletions.get(i.uuid)).filter(i => i);
+        const fresh = existing.filter(i => !pendingDeletions.has(i.uuid));
+        const deletion = document.deleteEmbeddedDocuments(type, fresh.map(i => i.id), options);
+        fresh.forEach(i => pendingDeletions.set(i.uuid, deletion));
+        try {
+            [documents] = await Promise.all([deletion, ...pending]);
+        } finally {
+            fresh.forEach(i => pendingDeletions.delete(i.uuid));
+        }
     } else {
         const uuids = await queryUtils.query('deleteEmbeddedDocuments', queryUtils.gmUser(), {uuid: document.uuid, type, ids, options});
         if (!uuids) return;

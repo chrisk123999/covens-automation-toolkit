@@ -1,5 +1,6 @@
 import {documentUtils, effectUtils, itemUtils, tokenUtils, workflowUtils} from '../utilities/_module.mjs';
 import DialogApp, {dialogQueue} from '../applications/dialog.mjs';
+import Auras from './auras.mjs';
 import Logging from './logging.mjs';
 import constants from './constants.mjs';
 async function dialog({title, content, inputs, buttons, config}) {
@@ -60,6 +61,10 @@ async function createActor({actorData}) {
     const actor = await Actor.implementation.create(actorData);
     return actor.uuid;
 }
+async function getTokenImages({uuid}) {
+    const actor = await fromUuid(uuid);
+    return await actor?.getTokenImages();
+}
 async function createFolder({folderData}) {
     const folder = await Folder.create(folderData);
     return folder.id;
@@ -112,6 +117,9 @@ async function moveToken({uuid, waypoints, options}) {
     if (!token) return;
     return await token.move(waypoints, options);
 }
+async function auraTurnEvent({tokenUuid, event, combatId, round, combatantId}) {
+    await Auras.turnEvent(await fromUuid(tokenUuid), event, {combat: game.combats.get(combatId), round, combatantId});
+}
 async function updateTargets({ids}) {
     canvas.tokens?.setTargets(ids);
 }
@@ -159,11 +167,12 @@ async function syntheticActivityDataRoll({activityData, itemUuid, targetUuids, c
     const workflow = await workflowUtils.syntheticActivityDataRoll(activityData, item, targets, {config, options, dialog, message, atLevel, consumeResources, spellSlot, fast});
     return workflow?.getSafeMacroData();
 }
-async function aimDestination({uuid, range, centerpoint, crosshairsConfig, requireSight, ignoreWalls, allowedPoints, sightTokenUuid}) {
+async function aimDestination({uuid, range, centerpoint, crosshairsConfig, requireSight, ignoreWalls, allowedPoints, sightTokenUuid, rangeTokenUuid}) {
     const token = await fromUuid(uuid);
     if (!token) return;
     const sightToken = sightTokenUuid ? await fromUuid(sightTokenUuid) : undefined;
-    const destination = await tokenUtils.aimDestination(token, {range, centerpoint, crosshairsConfig, requireSight, ignoreWalls, allowedPoints, sightToken});
+    const rangeToken = rangeTokenUuid ? await fromUuid(rangeTokenUuid) : undefined;
+    const destination = await tokenUtils.aimDestination(token, {range, centerpoint, rangeToken, crosshairsConfig, requireSight, ignoreWalls, allowedPoints, sightToken});
     if (!destination) return;
     return {x: destination.x, y: destination.y, elevation: destination.elevation, level: destination.level, cancelled: destination.cancelled};
 }
@@ -217,6 +226,7 @@ function registerQueries() {
         update,
         setFlag,
         createActor,
+        getTokenImages,
         createFolder,
         manualRoll,
         closeDialog,
@@ -224,6 +234,7 @@ function registerQueries() {
         manualRollPause,
         modifyBatch,
         moveToken,
+        auraTurnEvent,
         updateTargets,
         addFavorites,
         removeFavorites,
@@ -250,6 +261,7 @@ export default {
     update,
     setFlag,
     createActor,
+    getTokenImages,
     createFolder,
     manualRoll,
     modifyBatch,

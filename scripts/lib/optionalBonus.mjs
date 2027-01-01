@@ -640,6 +640,8 @@ class RollBonus {
         if (bonus.document.documentName === 'Item') {
             await workflowUtils.completeItemUse(bonus.document, Array.from(bonus.targets ?? []), options);
         } else {
+            const {isSpell, item} = bonus.document;
+            if (isSpell && !item.system.linkedActivity) options.atLevel = item.system.level + bonus.scalingIncrease;
             await workflowUtils.completeActivityUse(bonus.document, Array.from(bonus.targets ?? []), options);
         }
     }

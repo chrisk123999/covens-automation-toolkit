@@ -18,7 +18,7 @@ async function attack(workflow) {
     const selection = await selectDie([workflow.attackRoll], _loc('CAT.HeroicInspiration.Total', {total: workflow.attackRoll.total}));
     if (!selection) return;
     await rollUtils.rerollDice([workflow.attackRoll], selection, 'replace');
-    await workflow.setAttackRoll(workflow.attackRoll);
+    await workflowUtils.setAttackRoll(workflow, workflow.attackRoll);
     await spend(workflow.actor);
 }
 /**
