@@ -1,20 +1,25 @@
 # 1.0.2 Release:
 ## Update Notes:
-- New Hidden Effect option in the CatKit for effects.
-- New Hide Automation Rows From Players and Hide Automation Rows From GMs settings choose whether hidden activities, hidden effects or both are removed from sheets.
-- New Monster Identifier field in the CatKit for compendium items, to limit an automation to one monster.
-- CAT logs a console warning at startup when a source has several different automations that match the same items. It also shows in the troubleshooter's Logs tab.
-- UUIDs in the troubleshooter's Logs tab are links that open the document's sheet.
-## API Update Notes:
-- `documentUtils.getEffectData` now takes an options object, and can find an effect by `identifier` or build one from scratch. Its `defaults` only apply when the item has no matching effect. Its `required` option returns nothing and logs a warning when the item has no matching effect.
-- `documentUtils.getEffectByIdentifier` can skip hidden effects with `excludeHidden`.
-- Deprecated `documentUtils.getBaseEffectData`, `effectUtils.createItemEffect` and `getEffectData(document, id, options)`, removing in 1.1.0.
+- You can mark an effect as hidden in the CatKit.
+- New settings remove hidden activities and effects from sheets, for players or for GMs.
+- Granted By in the CatKit takes a comma separated list and accepts monsters, such as `npc:wolf`.
+- A weapon can use a feature's automation if that automation's Granted By names where the weapon came from.
+- When several automations match an item, CAT picks the one for its monster first, then the one for what granted it.
+- The troubleshooter warns you when a source has several automations for the same items.
+- Click a UUID in the troubleshooter's Logs tab to open its document.
 ## Bug Fixes:
-- Items without an identifier are still found while an effect renames them.
-- Compendiums added as an automation source now use their items' monster identifiers and aliases.
-- CatKit windows and dialogs no longer change size on the first click, which could make a button miss the click.
-- Mass apply no longer skips items with several sources when a scene has more than one unlinked token of the same actor. Each token's items can also be ticked and given a source separately.
-- Hidden effects no longer show in expanded item rows on Tidy5e sheets.
+- Monsters in compendiums and monsters with class levels match their own automations.
+- Compendiums added as an automation source use their items' monster identifiers, aliases and feature types.
+- CAT still finds an item without an identifier while an effect renames it.
+- CatKit windows no longer change size on the first click.
+- Mass apply no longer skips items with several sources when a scene has unlinked tokens of the same actor.
+- Saving an actor's CatKit no longer makes the resistances and immunities from its active effects permanent.
+## API Update Notes:
+- `documentUtils.getEffectData` takes an options object. It can find an effect by `identifier` or build one from scratch.
+- `documentUtils.getEffectByIdentifier` can skip hidden effects with `excludeHidden`.
+- `sourceType` on registered automations takes a string or a list, with monsters as `npc:` keys.
+- New `itemUtils.getAutomationCriteria` and `itemUtils.getSourceTypes`.
+- Deprecated until 1.1.0: `getBaseEffectData`, `getEffectData(document, id, options)`, `getMatchFeatType`, `getMonsterIdentifier` and `createItemEffect`.
 
 # 1.0.1 Release:
 ## Update Notes:

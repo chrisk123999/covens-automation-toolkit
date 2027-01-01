@@ -55,28 +55,27 @@ function getIdentifier(document, {documentType = document.documentName} = {}) {
     }
 }
 /**
- * The identifier of the NPC that owns this document, used to match monster automations. Returns an empty string on a
- * non-NPC actor, and undefined for spells and documents without an actor.
+ * The identifier of the NPC that owns this document.
+ * @deprecated Use {@link itemUtils.getAutomationCriteria} instead.
+ * @since 1.0.2
+ * @until 1.1.0
  * @param {foundry.abstract.Document} document  Document to read from.
  * @returns {string|undefined}
- * @example
- * documentUtils.getMonsterIdentifier(item); // 'goblin' for a Goblin's Scimitar
  */
 function getMonsterIdentifier(document) {
-    if (document.inCompendium) return document.flags.cat?.automation?.monsterIdentifier;
-    if (!document.actor || document.type === 'spell') return;
-    return document.actor.type === 'npc' ? getIdentifier(document.actor) : '';
+    foundry.utils.logCompatibilityWarning('`documentUtils.getMonsterIdentifier` has been deprecated. Please use `itemUtils.getAutomationCriteria` instead.', {since: 'CAT 1.0.2', until: 'CAT 1.1.0', once: true});
+    return itemUtils.getSourceTypes(document).find(key => key.startsWith('npc:'))?.slice(4);
 }
 /**
- * The feature type used to match automations, read from `system.type.value`. Any item on an NPC with a class item
- * returns `class`, so it matches class automations like a PC's would.
+ * The item's `system.type.value`.
+ * @deprecated Use {@link itemUtils.getAutomationCriteria} instead.
+ * @since 1.0.2
+ * @until 1.1.0
  * @param {foundry.abstract.Document} document  Document to read from.
  * @returns {string|undefined}
- * @example
- * documentUtils.getMatchFeatType(item); // 'class' for a Fighter's Second Wind
  */
 function getMatchFeatType(document) {
-    if (document.actor?.type === 'npc' && document.actor.itemTypes.class.length) return 'class';
+    foundry.utils.logCompatibilityWarning('`documentUtils.getMatchFeatType` has been deprecated. Please use `itemUtils.getAutomationCriteria` instead.', {since: 'CAT 1.0.2', until: 'CAT 1.1.0', once: true});
     return document.system?.type?.value;
 }
 /**

@@ -15,7 +15,7 @@ async function updateHash(item, {create = false, remove = false} = {}) {
     Logging.addEntry(Logging.DEBUG, 'Updating document hash with: ' + hash + ' from ' + (oldHash ?? 'none'));
     await automationUtils.setDocumentHash(item, hash);
     if (create) {
-        constants.automations.registerAutomation({...constants.automations.getAutomationData(item, compendiumId), featType: undefined});
+        constants.automations.registerAutomation(constants.automations.getAutomationData(item, compendiumId));
     }
 }
 async function hashCompendium(compendium) {
@@ -65,7 +65,7 @@ async function registerCompendiums({startup = false} = {}) {
     await Promise.all(compendiums.map(async compendium => {
         const source = compendium.metadata.id;
         if (sources.has(source)) return;
-        await constants.automations.registerAutomationCompendium(compendium, {source, infoFetcherCallback: () => ({featType: undefined})});
+        await constants.automations.registerAutomationCompendium(compendium, {source});
         await hashCompendium(compendium);
     }));
 }
