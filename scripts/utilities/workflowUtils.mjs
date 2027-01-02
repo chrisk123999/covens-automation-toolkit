@@ -1003,9 +1003,11 @@ async function dropToZero(tokens) {
  */
 async function updateTargets(workflow, targets, userId = game.user.id) {
     workflow.targets = new Set(targets);
+    const user = game.users.get(userId);
     const ids = Array.from(targets, t => t.id);
     if (userId === game.user.id) canvas.tokens?.setTargets(ids);
-    else await queryUtils.query('updateTargets', game.users.get(userId), {ids});
+    else await queryUtils.query('updateTargets', user, {ids});
+    if (user.targets.size) await workflow.activity.setupCanSeeSense({workflow});
 }
 /**
  * Drop tokens from the workflow's targets through {@link updateTargets}, which also resets the user's canvas targets.
@@ -1020,19 +1022,20 @@ async function removeTargets(workflow, tokens, userId = game.user.id) {
     await updateTargets(workflow, workflow.targets.difference(new Set(tokens)).documents, userId);
 }
 /**
- * Drop a target and offer another enemy in range. The use goes on with no target if none is picked.
+ * Drop a target and offer another enemy in range. The use goes on with no target if none are in range or none are picked.
  * @param {MidiQOL.Workflow} workflow               Workflow in progress.
  * @param {foundry.documents.TokenDocument} token   Target to drop.
  * @param {object} [options]                        Additional options.
  * @param {string} [options.title]                  Dialog title.
  * @param {string} [options.content]                Dialog prompt.
+ * @param {'all'|'enemy'|'ally'|'neutral'} [options.disposition] Target disposition relative to attacker, default `enemy`.
  * @example
  * await workflowUtils.retarget(workflow, sourceToken, {title: effect.name, content: 'CHRISPREMADES.Macros.Legacy.UnbreakableMajesty'});
  */
-async function retarget(workflow, token, {title, content} = {}) {
+async function retarget(workflow, token, {title, content, disposition = 'enemy'} = {}) {
     setWorkflowProperty(workflow, 'allowNoTargets', true);
     await removeTargets(workflow, [token]);
-    const nearby = tokenUtils.findNearby(workflow.token.document, getRange(workflow), {disposition: 'enemy'}).filter(other => other.id !== token.id && !workflow.targets.has(other));
+    const nearby = tokenUtils.findNearby(workflow.token.document, getRange(workflow), {disposition}).filter(other => other.id !== token.id && !workflow.targets.has(other));
     if (!nearby.length) return;
     const selection = await dialogUtils.selectTargetDialog(title, content, nearby, {skipDeadAndUnconscious: false});
     if (!selection?.result) return;

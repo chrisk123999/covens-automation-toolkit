@@ -772,6 +772,7 @@ export default {
     },
     get diceSizeOptions() { return [4, 6, 8, 10, 12, 20].map(i => ({label: `d${i}`, value: `d${i}`, image: `systems/dnd5e/icons/svg/dice/d${i}.svg`})); },
     get dispositionOptions() { return [
+        {value: 'all', label: _loc('DND5E.TARGET.Type.Any.Label')},
         {value: 'ally', label: _loc('DND5E.TARGET.Type.Ally.Label')},
         {value: 'enemy', label: _loc('DND5E.TARGET.Type.Enemy.Label')}
     ];},
